@@ -1,0 +1,416 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <io.legado.app.lib.prefs.NameListPreference
+        android:defaultValue="0"
+        android:entries="@array/screen_direction_title"
+        android:entryValues="@array/screen_direction_value"
+        android:key="screenOrientation"
+        android:title="@string/screen_direction"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.NameListPreference
+        android:defaultValue="0"
+        android:entries="@array/screen_time_out"
+        android:entryValues="@array/screen_time_out_value"
+        android:key="keep_light"
+        android:title="@string/keep_light"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="true"
+        android:key="hideStatusBar"
+        android:title="@string/pt_hide_status_bar"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="false"
+        android:key="hideNavigationBar"
+        android:title="@string/pt_hide_navigation_bar"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="true"
+        android:key="readBodyToLh"
+        android:title="@string/read_body_to_lh"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="false"
+        android:key="paddingDisplayCutouts"
+        android:title="@string/padding_display_cutouts"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.NameListPreference
+        android:defaultValue="0"
+        android:entries="@array/double_page_title"
+        android:entryValues="@array/double_page_value"
+        android:key="doubleHorizontalPage"
+        android:title="@string/double_page_horizontal"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.NameListPreference
+        android:defaultValue="page"
+        android:entries="@array/progress_bar_behavior_title"
+        android:entryValues="@array/progress_bar_behavior_value"
+        android:key="progressBarBehavior"
+        android:title="@string/progress_bar_behavior"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="false"
+        android:key="useZhLayout"
+        android:title="@string/use_zh_layout"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="true"
+        android:key="textFullJustify"
+        android:title="@string/text_full_justify"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="true"
+        android:key="textBottomJustify"
+        android:title="@string/text_bottom_justify"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="true"
+        android:key="adaptSpecialStyle"
+        android:title="@string/adapt_special_style"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="true"
+        android:key="mouseWheelPage"
+        android:title="@string/mouse_wheel_page"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="true"
+        android:key="illustrationAudioVolumeKey"
+        android:title="@string/illustration_audio_volume_key"
+        android:summary="@string/illustration_audio_volume_key_summary"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="false"
+        android:key="keyPageOnLongPress"
+        android:title="@string/key_page_on_long_press"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="pageTouchSlop"
+        android:summary="@string/page_touch_slop_summary"
+        android:title="@string/page_touch_slop_title"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="pageTouchClick"
+        android:summary="@string/page_touch_click_summary"
+        android:title="@string/page_touch_click_title"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="pageAnimationSpeed"
+        android:summary="@string/page_animation_speed_summary"
+        android:title="@string/page_animation_speed_title"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="keyPageAnimationSpeed"
+        android:summary="@string/key_page_animation_speed_summary"
+        android:title="@string/key_page_animation_speed_title"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="true"
+        android:key="autoChangeSource"
+        android:title="@string/auto_change_source"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="true"
+        android:key="selectText"
+        android:title="@string/selectText"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="true"
+        android:key="showBrightnessView"
+        android:title="@string/show_brightness_view"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="false"
+        android:key="noAnimScrollPage"
+        android:title="@string/no_anim_scroll_page"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.NameListPreference
+        android:defaultValue="0"
+        android:entries="@array/click_image_way_title"
+        android:entryValues="@array/click_image_way_value"
+        android:key="clickImgWay"
+        android:title="@string/click_image_way"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.NameListPreference
+        android:defaultValue="default"
+        android:entries="@array/bottom_web_view_dialog_height_title"
+        android:entryValues="@array/bottom_web_view_dialog_height_value"
+        android:key="bottomWebViewDialogHeight"
+        android:title="@string/bottom_web_view_dialog_height"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="false"
+        android:key="optimizeRender"
+        android:title="@string/enable_optimize_render"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="clickRegionalConfig"
+        android:title="@string/click_regional_config"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="readAloudDoubleTapTimeout"
+        android:summary="@string/read_aloud_double_tap_timeout_summary"
+        android:title="@string/read_aloud_double_tap_timeout_title"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="false"
+        android:key="disableReturnKey"
+        android:title="@string/disable_return_key"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="customPageKey"
+        android:title="@string/custom_page_key"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="false"
+        android:key="expandTextMenu"
+        android:title="@string/expand_text_menu"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="contentSelectMenuConfig"
+        android:summary="@string/content_select_menu_config_summary"
+        android:title="@string/content_select_menu_config"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="true"
+        android:key="bookmarkNoteBubbleShowAll"
+        android:summary="@string/bookmark_note_bubble_show_all_summary"
+        android:title="@string/bookmark_note_bubble_show_all"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="true"
+        android:key="bookmarkNoteBubbleOnNoStyleClick"
+        android:summary="@string/bookmark_note_bubble_no_style_click_summary"
+        android:title="@string/bookmark_note_bubble_no_style_click"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="bookmarkNoteBubbleBgAlpha"
+        android:summary="@string/bookmark_note_bubble_bg_alpha_summary"
+        android:title="@string/bookmark_note_bubble_bg_alpha"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="bookmarkNoteBubbleColor"
+        android:summary="@string/bookmark_note_bubble_color_summary"
+        android:title="@string/bookmark_note_bubble_color"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="bookmarkNoteBubbleStroke"
+        android:summary="@string/bookmark_note_bubble_stroke_summary"
+        android:title="@string/bookmark_note_bubble_stroke"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="bookmarkNoteBubbleArrow"
+        android:summary="@string/bookmark_note_bubble_arrow_summary"
+        android:title="@string/bookmark_note_bubble_arrow"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="true"
+        android:key="pageBookmarkPullDown"
+        android:summary="@string/page_bookmark_pull_down_summary"
+        android:title="@string/page_bookmark_pull_down"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="pageBookmarkColor"
+        android:summary="@string/page_bookmark_color_summary"
+        android:title="@string/page_bookmark_color"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:defaultValue="1"
+        android:key="pageBookmarkStyle"
+        android:summary="@string/page_bookmark_style_summary"
+        android:title="@string/page_bookmark_style"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="true"
+        android:key="crossPageCopy"
+        android:summary="@string/cross_page_copy_summary"
+        android:title="@string/cross_page_copy"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="true"
+        android:key="selectionMagnifier"
+        android:summary="@string/selection_magnifier_summary"
+        android:title="@string/selection_magnifier"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="selectionBgColor"
+        android:summary="@string/selection_bg_color_summary"
+        android:title="@string/selection_bg_color"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="selectionHandleColor"
+        android:summary="@string/selection_handle_color_summary"
+        android:title="@string/selection_handle_color"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="selectionHandleStyle"
+        android:summary="@string/selection_handle_style_summary"
+        android:title="@string/selection_handle_style"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="true"
+        android:key="showReadTitleAddition"
+        android:title="@string/show_read_title_addition" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="false"
+        android:key="readBarStyleFollowPage"
+        android:title="@string/read_bar_style_follow_page" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="true"
+        android:key="syncCacheReview"
+        android:summary="@string/sync_cache_review_summary"
+        android:title="@string/sync_cache_review" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="true"
+        android:dependency="syncCacheReview"
+        android:key="cacheReviewReplies"
+        android:summary="@string/cache_review_replies_summary"
+        android:title="@string/cache_review_replies" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="false"
+        android:dependency="syncCacheReview"
+        android:key="autoDownloadReview"
+        android:summary="@string/auto_download_review_summary"
+        android:title="@string/auto_download_review" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="true"
+        android:dependency="syncCacheReview"
+        android:key="cacheReviewAvatars"
+        android:summary="@string/cache_review_avatars_summary"
+        android:title="@string/cache_review_avatars" />
+
+    <io.legado.app.lib.prefs.SizeSwitchPreference
+        android:defaultValue="true"
+        android:dependency="cacheReviewAvatars"
+        android:key="compressReviewAvatars"
+        android:summary="@string/cache_review_compression_size_summary"
+        android:title="@string/cache_review_avatar_compression" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="true"
+        android:dependency="syncCacheReview"
+        android:key="cacheReviewImages"
+        android:summary="@string/cache_review_images_summary"
+        android:title="@string/cache_review_images" />
+
+    <io.legado.app.lib.prefs.SizeSwitchPreference
+        android:defaultValue="true"
+        android:dependency="cacheReviewImages"
+        android:key="compressReviewImages"
+        android:summary="@string/cache_review_compression_size_summary"
+        android:title="@string/cache_review_image_compression" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="false"
+        android:key="ttsCacheIncludeInPackage"
+        android:summary="@string/tts_cache_include_in_package_summary"
+        android:title="@string/tts_cache_include_in_package" />
+
+    <io.legado.app.lib.prefs.NameListPreference
+        android:defaultValue="network"
+        android:entries="@array/review_open_mode_title"
+        android:entryValues="@array/review_open_mode_value"
+        android:key="reviewOpenMode"
+        android:title="@string/review_open_mode"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+</androidx.preference.PreferenceScreen>

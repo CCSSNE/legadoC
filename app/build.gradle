@@ -1,0 +1,398 @@
+plugins {
+//    id "com.android.application"
+//    id 'org.jetbrains.kotlin.android'
+//    id 'kotlin-parcelize'
+//    //id 'kotlin-kapt'
+//    id 'com.google.devtools.ksp'
+
+    alias libs.plugins.android.application
+    alias libs.plugins.kotlin.android
+    alias libs.plugins.kotlin.parcelize
+    alias libs.plugins.room
+    alias libs.plugins.ksp
+}
+apply from: 'download.gradle'
+
+static def releaseTime() {
+    return new Date().format("yy.MMddHH", TimeZone.getTimeZone("UTC"))
+}
+
+def name = "legado"
+def version = project.hasProperty("VERSION_NAME")
+        ? project.property("VERSION_NAME").toString()
+        : "3." + releaseTime()
+def gitCommits = providers.exec {
+    commandLine 'git', 'rev-list', 'HEAD', '--count'
+}.standardOutput.asText.map { it.trim().toInteger() }
+def buildVersionCode = project.hasProperty("VERSION_CODE")
+        ? project.property("VERSION_CODE").toString().toInteger()
+        : 10000 + gitCommits.get()
+
+android {
+    compileSdk = compile_sdk_version
+    namespace = 'io.legado.app'
+    kotlin {
+        jvmToolchain {
+            languageVersion.set(JavaLanguageVersion.of(17))
+        }
+    }
+
+    signingConfigs {
+        // 签名策略（AGENTS.md 明文规则）：正式/交付构建只需 assembleAppC 与 assembleOssRelease，
+        // 两者都是 release 系构建类型；绝对禁止 debug 构建类型产物，buildTypes 已强制拦截，见文件尾部 guard。
+        // 自用版（appC / buildType c）与公开版（oss / buildType release）统一使用
+        // 仓库根 signing/debug.keystore（与 SDK debug 同口令体系、不同密钥；两版包名不同，覆盖安装靠包名区分）。
+        // signing/ 不进入公开仓库（publish-oss-source.ps1 剥离）：公开克隆缺该文件时自动回退 SDK debug 签名，
+        // 保证外部可编译；此时签名与官方版本不同，不能与官方版本互相覆盖安装。
+        debug {
+            // 使用 Android SDK 自动生成的默认 debug.keystore，keyAlias=android
+        }
+        repoKey {
+            def ks = rootProject.file('signing/debug.keystore')
+            if (ks.exists()) {
+                storeFile ks
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
+            }
+        }
+    }
+    defaultConfig {
+        applicationId "io.legado.app"
+        minSdk 21
+        targetSdk 36
+        versionCode buildVersionCode
+        versionName version
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        project.ext.set("archivesBaseName", name + "_" + version)
+
+        buildConfigField "String", "Cronet_Version", "\"$CronetVersion\""
+        buildConfigField "String", "Cronet_Main_Version", "\"$CronetMainVersion\""
+        // 版本通道标记：默认公开版（false）；buildType c（自用交付）覆盖为 true。
+        // 用于运行时判定自用版，如启动检测更新在自用版强制关闭。
+        buildConfigField "boolean", "OWN_BUILD", "false"
+
+        if (project.hasProperty("abi")) {
+            ndk {
+                abiFilters project.property("abi").toString()
+            }
+        }
+
+        javaCompileOptions {
+            annotationProcessorOptions {
+                arguments += [
+                        "room.incremental"     : "true",
+                        "room.expandProjection": "true",
+                        "room.schemaLocation"  : "$projectDir/schemas".toString()
+                ]
+            }
+        }
+    }
+    buildFeatures {
+        buildConfig = true
+        viewBinding = true
+    }
+    buildTypes {
+        release {
+            // 正式签名：本地有 signing/debug.keystore 用仓库签名；公开克隆缺该文件（剥离）时回退 SDK debug。
+            // repoKey 未配置文件时无 storeFile，直接引用会构建失败，故按文件存在与否二选一。
+            def ossKs = rootProject.file('signing/debug.keystore')
+            signingConfig ossKs.exists() ? signingConfigs.repoKey : signingConfigs.debug
+            applicationIdSuffix '.c'
+            manifestPlaceholders.put("app_name", "@string/app_name")
+
+            minifyEnabled false
+            shrinkResources = false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro', 'cronet-proguard-rules.pro'
+        }
+        beta {
+            signingConfig signingConfigs.debug
+            applicationIdSuffix '.c'
+            versionNameSuffix '.beta'
+            manifestPlaceholders.put("app_name", "@string/app_name")
+
+            matchingFallbacks = ['release']
+
+            minifyEnabled false
+            shrinkResources = false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro', 'cronet-proguard-rules.pro'
+        }
+        debug {
+            signingConfig signingConfigs.debug
+            manifestPlaceholders.put("app_name", "@string/app_name")
+
+            applicationIdSuffix '.debug'
+            versionNameSuffix 'debug'
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro', 'cronet-proguard-rules.pro'
+        }
+        c {
+            // 自用交付使用 release 运行设置，避免 CheckJNI 拖慢眼动图像处理。
+            initWith release
+            debuggable false
+            // 自用版通道标记，覆盖 defaultConfig 的 false。
+            buildConfigField "boolean", "OWN_BUILD", "true"
+            // 自用版签名与公开版统一：本地有 signing/debug.keystore 用仓库签名；缺文件时回退 SDK debug。
+            def cKs = rootProject.file('signing/debug.keystore')
+            signingConfig cKs.exists() ? signingConfigs.repoKey : signingConfigs.debug
+            manifestPlaceholders.put("app_name", "@string/app_name")
+
+            applicationIdSuffix '.dev'
+            versionNameSuffix 'c'
+            matchingFallbacks = ['release']
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro', 'cronet-proguard-rules.pro'
+        }
+    }
+    //noinspection GrDeprecatedAPIUsage
+    flavorDimensions = ['mode']
+    productFlavors {
+        app {
+            dimension "mode"
+            manifestPlaceholders.put("APP_CHANNEL_VALUE", "app")
+        }
+        // 开源路线（oss flavor）：剥离 app/src/app 下的全部专有插件（百度TTS 等），
+        // 插件源码/so/自身manifest 完全不参与编译与打包。编译命令：
+        //   gradlew :app:assembleOssRelease
+        // 包名随 release buildType 后缀（io.legado.app.c）、应用名见 src/oss/res、版本无后缀。
+        oss {
+            dimension "mode"
+            manifestPlaceholders.put("APP_CHANNEL_VALUE", "oss")
+        }
+    }
+
+    android.applicationVariants.configureEach { variant ->
+        variant.outputs.configureEach {
+            def flavor = variant.productFlavors[0].name
+            outputFileName = "${name}_${flavor}_${defaultConfig.versionName}_${defaultConfig.versionCode}.apk"
+        }
+    }
+
+//    android.applicationVariants.configureEach { variant ->
+//        def variantName = variant.name.capitalize()
+//        def copyTask = tasks.register("copy${variantName}ApkToCurrentDir", Exec) {
+//            workingDir rootProject.projectDir
+//            commandLine "sh", "-c",
+//                    "cp -f app/build/outputs/apk/${variant.flavorName}/${variant.buildType.name}/*.apk '${rootProject.projectDir.parentFile.absolutePath}/'"
+//        }
+//        tasks.named("assemble${variantName}").configure {
+//            finalizedBy(copyTask)
+//        }
+//    }
+
+
+    room {
+        schemaDirectory "$projectDir/schemas"
+    }
+    // 设定Room的KSP参数
+    ksp {
+        arg("room.incremental", "true")
+        arg("room.expandProjection", "true")
+        arg("room.generateKotlin", "false")
+        //arg("room.schemaLocation", "$projectDir/schemas")
+
+    }
+
+    compileOptions {
+        // Flag to enable support for the new language APIs
+        coreLibraryDesugaringEnabled = true
+        // Sets Java compatibility
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    packaging {
+        resources.excludes.add('META-INF/*')
+    }
+
+    sourceSets {
+        // Adds exported schema location as test app assets.
+        androidTest.assets.srcDirs += files("$projectDir/schemas".toString())
+    }
+    tasks.withType(JavaCompile).tap {
+        configureEach {
+            //options.compilerArgs << "-Xlint:unchecked"
+        }
+    }
+    lint { //忽略string翻译缺失，后面需要翻译时去掉，todo
+        checkDependencies = false
+        disable 'MissingTranslation'
+    }
+    if (providers.gradleProperty("skipVitalLint").map { it.toBoolean() }.getOrElse(false)) {
+        tasks.matching { it.name.startsWith("lintVital") }.configureEach {
+            enabled = false
+        }
+    }
+}
+
+dependencies {
+    //compileOnly "com.android.tools.build:gradle:$agp_version"
+    //noinspection GradleDependency,GradlePackageUpdate
+    //coreLibraryDesugaring('com.android.tools:desugar_jdk_libs_nio:2.0.4')
+    coreLibraryDesugaring(libs.desugar)
+    testImplementation(libs.junit)
+    androidTestImplementation(libs.bundles.androidTest)
+    //kotlin
+    //noinspection GradleDependency,DifferentStdlibGradleVersion
+    implementation(libs.kotlin.stdlib)
+    //Kotlin反射
+    //noinspection GradleDependency,DifferentStdlibGradleVersion
+    //implementation(libs.kotlin.reflect)
+
+
+    //协程
+    //def coroutines_version = '1.7.3'
+    implementation(libs.bundles.coroutines)
+
+
+    //图像处理库Toolkit
+    implementation(libs.renderscript.intrinsics.replacement.toolkit)
+
+    //androidX
+    implementation(libs.core.ktx)
+    implementation(libs.core.splashscreen)
+    implementation(libs.appcompat.appcompat)
+    implementation(libs.activity.ktx)
+    implementation(libs.fragment.ktx)
+    implementation(libs.preference.ktx)
+    implementation(libs.androidx.constraintlayout)
+    implementation(libs.liquidglass)
+    implementation(libs.androidx.swiperefreshlayout)
+    implementation(libs.androidx.recyclerview)
+    implementation(libs.androidx.viewpager2)
+    implementation(libs.androidx.webkit)
+    implementation(libs.androidx.exifinterface)
+    implementation(libs.androidx.documentfile)
+
+    //google
+    implementation(libs.material)
+    implementation(libs.flexbox)
+    implementation(libs.gson)
+    implementation(libs.lottie)
+    implementation(libs.mediapipe.tasks.vision)
+
+    //baidu offline tts（语音包 config.yaml 解析；仅自有构建 app flavor 需要）
+    appImplementation(libs.snakeyaml)
+
+    //lifecycle
+    implementation(libs.lifecycle.common.java8)
+    implementation(libs.lifecycle.service)
+
+    //media
+    implementation(libs.media.media)
+    // For media playback using ExoPlayer
+    implementation(libs.media3.exoplayer)
+    //implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.ui)
+    // For loading data using the OkHttp network stack
+    implementation(libs.media3.datasource.okhttp)
+    // For exposing and controlling media sessions
+    //implementation "androidx.media3:media3-session:$media3_version"
+
+    //videoPlayer
+    implementation(libs.gsyVideoPlayer.java)
+    implementation(libs.gsyVideoPlayer.exo2)
+    //弹幕
+    implementation (libs.danmakuFlameMaster)
+
+    //Splitties
+    implementation(libs.splitties.appctx)
+    implementation(libs.splitties.systemservices)
+    implementation(libs.splitties.views)
+
+    //room sql语句不高亮解决方法https://issuetracker.google.com/issues/234612964#comment6
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    //kapt("androidx.room:room-compiler:$room_version")
+    ksp(libs.room.compiler)
+    androidTestImplementation(libs.room.testing)
+
+    //liveEventBus
+    implementation(libs.liveeventbus)
+
+    //规则相关
+    implementation(libs.jsoup)
+    implementation(libs.json.path)
+    implementation(libs.jsoupxpath)
+    implementation(project(path: ':modules:book'))
+    implementation(project(path: ':modules:rhino'))
+
+    //JS rhino
+
+    //网络
+    implementation(libs.okhttp)
+    implementation(fileTree(dir: 'cronetlib', include: ['*.jar', '*.aar']))
+    implementation(libs.protobuf.javalite)
+
+    //Glide
+    implementation(libs.glide.glide)
+    implementation(libs.glide.okhttp)
+    ksp(libs.glide.ksp)
+
+    //Svg
+    implementation(libs.androidsvg)
+    //Glide svg plugin
+    implementation(libs.glide.svg)
+
+    //webServer
+    implementation(libs.nanohttpd.nanohttpd)
+    implementation(libs.nanohttpd.websocket)
+
+    //二维码
+    //noinspection GradleDependency
+    implementation(libs.zxing.lite)
+
+    //颜色选择
+    implementation(libs.colorpicker)
+
+    //压缩解压
+    implementation libs.libarchive
+
+    //apache
+    implementation(libs.commons.text)
+
+    //MarkDown
+    implementation(libs.markwon.core)
+    implementation(libs.markwon.image.glide)
+    implementation(libs.markwon.ext.tables)
+    implementation(libs.markwon.ext.strikethrough)
+    implementation(libs.markwon.ext.tasklist)
+    implementation(libs.markwon.html)
+    implementation(libs.markwon.linkify)
+
+    //转换繁体
+    implementation(libs.quick.chinese.transfer.core)
+
+    //加解密类库,有些书源使用
+    //noinspection GradleDependency,GradlePackageUpdate
+    implementation(libs.hutool.crypto)
+    implementation libs.glide.recyclerview
+
+    //LeakCanary, 内存泄露检测
+    //debugImplementation('com.squareup.leakcanary:leakcanary-android:2.7')
+
+    //com.github.AmrDeveloper:CodeView代码编辑已集成到应用内
+    //epubLib集成到应用内
+    // sora-editor代码编辑器,更丰富的编辑功能
+    implementation(platform(libs.soraEditor.bom))
+    implementation(libs.soraEditor.core)
+    implementation(libs.soraEditor.language.textmate)
+}
+
+// ===== 禁止 debug 构建钩子（2026-08-12 新增）=====
+// 任何打包/安装类 debug 任务一旦进入执行图，立即中止构建并提示阅读构建文档，
+// 防止误产出 app\build\outputs\apk\app\debug 下的 .debug 包。
+gradle.taskGraph.whenReady { graph ->
+    graph.allTasks.findAll { task ->
+        task.project == project && task.name ==~ /(assemble|bundle|install|package).*Debug/
+    }.each { task ->
+        throw new GradleException(
+            "============================================================\n" +
+            "DEBUG BUILD IS BLOCKED. See AGENTS.md\n" +
+            "已拦截 DEBUG 构建！本项目禁止生成 debug 包，构建已中止。\n" +
+            "请停止构建，重新阅读项目总规则：AGENTS.md\n" +
+            "正确做法：只编译 appC 变体，例如\n" +
+            "  gradlew :app:assembleAppC -PVERSION_CODE=<新版本号> -PVERSION_NAME=3.26.MMddHH\n" +
+            "============================================================"
+        )
+    }
+}

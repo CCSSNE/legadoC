@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:id="@+id/reader_content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+    <io.legado.app.ui.book.read.page.ReadView
+        android:id="@+id/read_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <View
+        android:id="@+id/text_menu_position"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="invisible" />
+
+    <ImageView
+        android:id="@+id/cursor_left"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:contentDescription="@string/select_start"
+        android:src="@drawable/ic_cursor_left"
+        android:visibility="invisible" />
+
+    <ImageView
+        android:id="@+id/cursor_right"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:contentDescription="@string/select_end"
+        android:src="@drawable/ic_cursor_right"
+        android:visibility="invisible" />
+
+    <LinearLayout
+        android:id="@+id/read_aloud_page_panel"
+        android:layout_width="wrap_content"
+        android:layout_height="@dimen/read_aloud_compact_panel_height"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="0dp"
+        android:background="@drawable/bg_read_aloud_page_panel"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/read_aloud_compact_panel_padding_horizontal"
+        android:paddingEnd="@dimen/read_aloud_compact_panel_padding_horizontal"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/btn_read_aloud_original_progress"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:drawableStart="@drawable/ic_replay"
+            android:drawablePadding="@dimen/read_aloud_compact_panel_icon_padding"
+            android:drawableTint="@android:color/white"
+            android:gravity="center"
+            android:minWidth="@dimen/read_aloud_compact_panel_original_min_width"
+            android:paddingStart="@dimen/read_aloud_compact_panel_button_padding_horizontal"
+            android:paddingEnd="@dimen/read_aloud_compact_panel_button_padding_horizontal"
+            android:text="@string/read_aloud_original_progress"
+            android:textColor="@android:color/white"
+            android:textSize="@dimen/read_aloud_compact_panel_text_size" />
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="@dimen/read_aloud_compact_panel_divider_height"
+            android:background="#38FFFFFF" />
+
+        <TextView
+            android:id="@+id/btn_read_aloud_from_current_page"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:drawableStart="@drawable/ic_forward"
+            android:drawablePadding="@dimen/read_aloud_compact_panel_icon_padding"
+            android:drawableTint="@android:color/white"
+            android:gravity="center"
+            android:minWidth="@dimen/read_aloud_compact_panel_from_page_min_width"
+            android:paddingStart="@dimen/read_aloud_compact_panel_button_padding_horizontal"
+            android:paddingEnd="@dimen/read_aloud_compact_panel_button_padding_horizontal"
+            android:text="@string/read_aloud_from_current_page"
+            android:textColor="@android:color/white"
+            android:textSize="@dimen/read_aloud_compact_panel_text_size" />
+
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/read_aloud_playback_panel"
+        android:layout_width="wrap_content"
+        android:layout_height="@dimen/read_aloud_compact_panel_height"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="0dp"
+        android:background="@drawable/bg_read_aloud_page_panel"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/read_aloud_compact_panel_padding_horizontal"
+        android:paddingEnd="@dimen/read_aloud_compact_panel_padding_horizontal"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/btn_read_aloud_playback"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:minWidth="@dimen/read_aloud_compact_panel_playback_min_width"
+            android:paddingStart="@dimen/read_aloud_compact_panel_button_padding_horizontal"
+            android:paddingEnd="@dimen/read_aloud_compact_panel_button_padding_horizontal"
+            android:text="@string/read_aloud_pause_playback"
+            android:textColor="@android:color/white"
+            android:textSize="@dimen/read_aloud_compact_panel_text_size" />
+
+    </LinearLayout>
+
+    <io.legado.app.ui.book.read.ReadMenu
+        android:id="@+id/read_menu"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
+    <io.legado.app.ui.book.read.SearchMenu
+        android:id="@+id/search_menu"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
+    <io.legado.app.ui.book.read.ReadAiFloatingPanel
+        android:id="@+id/read_ai_panel"
+        android:layout_width="320dp"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_read_ai_panel"
+        android:elevation="12dp"
+        android:visibility="gone" />
+
+    <View
+        android:id="@+id/read_aloud_dialog_outside_tap"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@android:color/transparent"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone" />
+
+    <View
+        android:id="@+id/navigation_bar"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:background="@color/background_menu"
+        android:layout_gravity="bottom" />
+
+    <io.legado.app.ui.book.read.page.SelectionMagnifierView
+        android:id="@+id/selection_magnifier_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="false"
+        android:visibility="gone" />
+
+    </FrameLayout>
+
+</FrameLayout>
