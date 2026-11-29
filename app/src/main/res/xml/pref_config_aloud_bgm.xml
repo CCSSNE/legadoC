@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="bgmDirPicker"
+        android:title="@string/bgm_dir"
+        app:iconSpaceReserved="false" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="false"
+        android:key="aloudBgmEnabled"
+        android:summary="@string/bgm_enable_switch_summary"
+        android:title="@string/bgm_enable_switch"
+        app:iconSpaceReserved="false" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="aloudBgmVolume"
+        android:summary="@string/bgm_volume_percent_summary"
+        android:title="@string/bgm_volume_percent"
+        app:iconSpaceReserved="false" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="aloudBgmMinSegmentMs"
+        android:summary="@string/bgm_min_track_summary"
+        android:title="@string/bgm_min_track"
+        app:iconSpaceReserved="false" />
+
+    <io.legado.app.lib.prefs.Preference
+        android:key="bgmPreview"
+        android:title="@string/bgm_preview"
+        app:iconSpaceReserved="false" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="true"
+        android:key="aloudBgmAiMatch"
+        android:summary="@string/bgm_ai_match_summary"
+        android:title="@string/bgm_ai_match"
+        app:iconSpaceReserved="false" />
+
+    <io.legado.app.lib.prefs.SwitchPreference
+        android:defaultValue="false"
+        android:key="aloudBgmThinking"
+        android:summary="@string/bgm_thinking_summary"
+        android:title="@string/bgm_thinking"
+        app:iconSpaceReserved="false" />
+
+    <io.legado.app.lib.prefs.EditTextPreference
+        android:key="aloudBgmPromptChapter"
+        android:summary="@string/bgm_prompt_chapter_summary"
+        android:title="@string/bgm_prompt_chapter"
+        app:iconSpaceReserved="false" />
+
+    <io.legado.app.lib.prefs.EditTextPreference
+        android:key="aloudBgmPromptSegments"
+        android:summary="@string/bgm_prompt_segments_summary"
+        android:title="@string/bgm_prompt_segments"
+        app:iconSpaceReserved="false" />
+
+</androidx.preference.PreferenceScreen>

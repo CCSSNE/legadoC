@@ -50,6 +50,21 @@
     </io.legado.app.lib.prefs.PreferenceCategory>
 
     <io.legado.app.lib.prefs.PreferenceCategory
+        android:key="bgmCategory"
+        android:title="@string/bgm_settings_title"
+        app:allowDividerAbove="false"
+        app:allowDividerBelow="false"
+        app:iconSpaceReserved="false"
+        app:layout="@layout/view_preference_category">
+
+        <io.legado.app.lib.prefs.Preference
+            android:key="bgmSettingsEntry"
+            android:summary="@string/bgm_settings_summary"
+            android:title="@string/bgm_settings_title" />
+
+    </io.legado.app.lib.prefs.PreferenceCategory>
+
+    <io.legado.app.lib.prefs.PreferenceCategory
         android:title="@string/config_category_appearance"
         app:allowDividerAbove="false"
         app:allowDividerBelow="false"

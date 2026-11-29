@@ -178,6 +178,11 @@ abstract class BaseReadAloudService : BaseService(),
      * UI 与阅读模型不得直接读写其中任何一个字段。
      */
     internal var contentList = emptyList<String>()
+
+    /** 朗读背景音乐：与 TTS 并行播放，由系统混音。 */
+    protected val aloudBgmEngine: io.legado.app.help.bgm.AloudBgmEngine by lazy {
+        io.legado.app.help.bgm.AloudBgmEngine(this)
+    }
     internal var nowSpeak: Int = 0
     internal var readAloudNumber: Int = 0
     internal var textChapter: TextChapter? = null
@@ -1060,6 +1065,7 @@ abstract class BaseReadAloudService : BaseService(),
 
     override fun onDestroy() {
         super.onDestroy()
+        runCatching { aloudBgmEngine.release() }
         releaseWakeLocks()
         isRun = false
         pause = true
@@ -1249,6 +1255,13 @@ abstract class BaseReadAloudService : BaseService(),
     @SuppressLint("WakelockTimeout")
     open fun play() {
         acquireWakeLocks()
+        runCatching {
+            aloudBgmEngine.attach(
+                ReadBook.book?.bookUrl,
+                currentChapterIndex,
+                contentList
+            )
+        }
         isRun = true
         pause = false
         loading = false
@@ -1271,6 +1284,7 @@ abstract class BaseReadAloudService : BaseService(),
 
     @CallSuper
     open fun pauseReadAloud(abandonFocus: Boolean = true) {
+        runCatching { aloudBgmEngine.pause() }
         releaseWakeLocks()
         pause = true
         loading = false
@@ -1320,6 +1334,7 @@ abstract class BaseReadAloudService : BaseService(),
     @SuppressLint("WakelockTimeout")
     @CallSuper
     open fun resumeReadAloud() {
+        runCatching { aloudBgmEngine.resume() }
         resumeReadAloudInternal()
     }
 
@@ -1889,6 +1904,7 @@ abstract class BaseReadAloudService : BaseService(),
      * 视角是否跟随由 [advanceToNextChapter] 内的派生判定决定。
      */
     open fun nextChapter(syncView: Boolean = false) {
+        runCatching { aloudBgmEngine.onChapterChanged(currentChapterIndex, contentList) }
         ReadBook.upReadTime()
         AppLog.putDebug("${currentReadAloudChapterTitle()} 朗读结束跳转下一章并朗读")
         resumeReadAloudInternal()

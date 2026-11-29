@@ -535,6 +535,7 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
                     return true
                 }
                 "replaceManage" -> startActivity<ReplaceRuleActivity>()
+                "bgmSettingsEntry" -> startActivity<io.legado.app.ui.book.read.config.BgmSettingsActivity>()
                 "dictRuleManage" -> startActivity<DictRuleActivity>()
                 "txtTocRuleManage" -> startActivity<TxtTocRuleActivity>()
                 "bookmark" -> startActivity<AllBookmarkActivity>()
