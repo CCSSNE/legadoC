@@ -44,11 +44,10 @@ object DatabaseMigrations {
     }
 
     private val migration_116_117 = object : Migration(116, 117) {
-    private val migration_118_119 = object : Migration(118, 119) {
         override fun migrate(db: SupportSQLiteDatabase) {
-            // 按书×按日阅读时长明细（旁路聚合表，与 readRecordDaily 同日期口径）
+            // 配图每图备注（宫格多图各写各的，排版与备注解构）
             db.execSQL(
-                "CREATE TABLE IF NOT EXISTS `readRecordDetail` (`deviceId` TEXT NOT NULL, `bookName` TEXT NOT NULL, `date` TEXT NOT NULL, `readTime` INTEGER NOT NULL DEFAULT 0, `lastRead` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`deviceId`, `bookName`, `date`))"
+                "ALTER TABLE book_illustrations ADD COLUMN srcNotes TEXT NOT NULL DEFAULT '{}'"
             )
         }
     }
@@ -62,10 +61,11 @@ object DatabaseMigrations {
         }
     }
 
+    private val migration_118_119 = object : Migration(118, 119) {
         override fun migrate(db: SupportSQLiteDatabase) {
-            // 配图每图备注（宫格多图各写各的，排版与备注解构）
+            // 按书×按日阅读时长明细（旁路聚合表，与 readRecordDaily 同日期口径）
             db.execSQL(
-                "ALTER TABLE book_illustrations ADD COLUMN srcNotes TEXT NOT NULL DEFAULT '{}'"
+                "CREATE TABLE IF NOT EXISTS `readRecordDetail` (`deviceId` TEXT NOT NULL, `bookName` TEXT NOT NULL, `date` TEXT NOT NULL, `readTime` INTEGER NOT NULL DEFAULT 0, `lastRead` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`deviceId`, `bookName`, `date`))"
             )
         }
     }
