@@ -454,7 +454,7 @@ class ReadAloudTtsRouter private constructor(
                 ?.takeIf { it.enabled && it.type == TtsEngineType.SCRIPT }
                 ?: return true
             val voiceId = binding.speakerId.takeIf { it.isNotBlank() }
-                ?: return binding.bindingMode == BookTtsVoiceBinding.BindingMode.AUTO
+                ?: return binding.bindingMode != BookTtsVoiceBinding.BindingMode.MANUAL
             return engine.enabledVoices().none { it.id == voiceId }
         }
 
@@ -465,7 +465,7 @@ class ReadAloudTtsRouter private constructor(
             val safeVoiceId = speakerId
                 .takeIf { it.isNotBlank() }
                 ?.takeIf { id -> engine.enabledVoices().any { it.id == id } }
-            if (bindingMode == BookTtsVoiceBinding.BindingMode.AUTO && safeVoiceId == null) {
+            if (bindingMode != BookTtsVoiceBinding.BindingMode.MANUAL && safeVoiceId == null) {
                 return null
             }
             return RouteBinding(engine, safeVoiceId, bindingMode)

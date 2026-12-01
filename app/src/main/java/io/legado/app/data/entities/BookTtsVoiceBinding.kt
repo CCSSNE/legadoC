@@ -29,6 +29,12 @@ data class BookTtsVoiceBinding(
 
     object BindingMode {
         const val AUTO = "auto"
+
+        /**
+         * 临时绑定：AI 给了较低置信度（0.6~0.7）但方向成立时先占位，
+         * 下一次自动选音允许用更高置信度的结果覆盖它；manual 永远不被覆盖。
+         */
+        const val PROVISIONAL = "provisional"
         const val MANUAL = "manual"
     }
 }

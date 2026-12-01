@@ -33,6 +33,9 @@ object BookTtsCastingCoordinator {
 
     private const val MIN_AUTO_CONFIDENCE = 0.7f
 
+    /** 临时绑定阈值：模型方向成立但不够自信时先占位，后续可被更高置信度覆盖 */
+    private const val PROVISIONAL_CONFIDENCE = 0.6f
+
     /** 单次请求最多带多少个角色：角色太多时模型容易直接返回空数组 */
     private const val MAX_TARGETS_PER_REQUEST = 8
 
@@ -41,6 +44,15 @@ object BookTtsCastingCoordinator {
 
     /** 按性别收窄后至少要剩下这么多个候选，否则退回全量 */
     private const val MIN_POOL_PER_TARGET = 8
+
+    /** 单次选音里最多拆几个角色单独重试：避免一次挂载里逐个角色烧掉十几分钟 */
+    private const val MAX_SINGLE_RETRIES = 4
+
+    /** 分配失败的角色冷却期：这段时间内不再为它请求模型 */
+    private const val FAIL_COOLDOWN_MS = 30 * 60 * 1000L
+
+    /** 失败冷却表，key = workKey|targetType|targetId */
+    private val failedUntil = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     /**
      * 模型拒答的典型措辞。选角请求里带了角色台词样本，偶尔会触发内容审核，
@@ -493,6 +505,11 @@ object BookTtsCastingCoordinator {
         val name: String,
         val gender: String,
         val occurrenceCount: Int,
+        /** 首次 / 最近出现的章节序号：给模型判断戏份轻重与圈层（-1 表示未知） */
+        val firstChapterIndex: Int = -1,
+        val lastChapterIndex: Int = -1,
+        /** 别名，帮助模型认出「他就是刚才那个谁」 */
+        val aliases: List<String> = emptyList(),
         val samples: List<String>,
         val candidateSpeakerIds: List<String>
     )
@@ -573,25 +590,32 @@ object BookTtsCastingCoordinator {
             .associateBy { it.targetType to it.targetId }
 
         val targets = mutableListOf<CastingTarget>()
+        var cooling = 0
         dao.getAllRoles(workKey).filter { it.enabled && it.name.isNotBlank() }.forEach { role ->
             val key = BookTtsVoiceBinding.TargetType.CHARACTER to role.roleId
-            if (bindings[key] == null) {
-                targets += role.toCastingTarget(speakers)
+            if (bindings[key].blocksAutoAssign()) return@forEach
+            if (isCoolingDown(workKey, key.first, key.second)) {
+                cooling++
+                return@forEach
             }
+            targets += role.toCastingTarget(speakers)
         }
         dao.getCastRoles(workKey).forEach { role ->
             if (role.ignored || role.linkedRoleId > 0L) return@forEach
             if (role.identityState != BookTtsCastRole.IdentityState.STABLE) return@forEach
             val key = BookTtsVoiceBinding.TargetType.CAST_ROLE to role.castRoleId
-            if (bindings[key] == null) {
-                targets += role.toCastingTarget(speakers)
+            if (bindings[key].blocksAutoAssign()) return@forEach
+            if (isCoolingDown(workKey, key.first, key.second)) {
+                cooling++
+                return@forEach
             }
+            targets += role.toCastingTarget(speakers)
         }
         val eligible = targets.filter { it.candidateSpeakerIds.isNotEmpty() }
         CastingDebugLog.add(
             "选音",
             "宿主=${if (scriptHost) "脚本引擎" else "内置目录"} 候选音色=${speakers.size} " +
-                "未绑定=${targets.size} 可分配=${eligible.size}"
+                "未绑定=${targets.size} 可分配=${eligible.size} 冷却中=${cooling}"
         )
         if (eligible.isEmpty()) {
             CastingDebugLog.add("选音", "没有可分配目标（角色都已绑定或候选为空）")
@@ -608,8 +632,17 @@ object BookTtsCastingCoordinator {
             if (got.isNotEmpty()) return@flatMapIndexed got
             // 整批没结果（空数组或拒答）：拆成单个角色并去掉台词样本再试一次，
             // 触发审核的通常是某一条台词，去掉后大多能正常选音
-            CastingDebugLog.add("选音", "第 ${index + 1} 批无结果，逐个角色重试（不带台词样本）")
+            CastingDebugLog.add(
+                "选音",
+                "第 ${index + 1} 批无结果，逐个角色重试（不带台词样本，最多 ${MAX_SINGLE_RETRIES} 个）"
+            )
+            var singleRetries = 0
             batch.flatMap { single ->
+                if (singleRetries >= MAX_SINGLE_RETRIES) {
+                    CastingDebugLog.add("选音", "角色「${single.name}」本轮不再重试，留待下次挂载")
+                    return@flatMap emptyList()
+                }
+                singleRetries += 1
                 val one = requestAssignments(
                     provider = provider,
                     modelId = modelId,
@@ -618,7 +651,7 @@ object BookTtsCastingCoordinator {
                     includeSamples = false
                 )
                 if (one.isEmpty() || one.all { it.decision != "assigned" }) {
-                    CastingDebugLog.add("选音", "角色「${single.name}」未能分配，跳过")
+                    CastingDebugLog.add("选音", "角色「${single.name}」未能分配，进入冷却")
                 }
                 one
             }
@@ -628,13 +661,27 @@ object BookTtsCastingCoordinator {
             "模型返回 ${assignments.size} 条，assigned ${assignments.count { it.decision == "assigned" }} 条"
         )
         val assignmentIndex = assignments
-            .filter { it.decision == "assigned" && it.confidence >= MIN_AUTO_CONFIDENCE }
+            .filter { it.decision == "assigned" && it.confidence >= PROVISIONAL_CONFIDENCE }
             .associateBy { it.targetType to it.targetId }
         var saved = 0
         val now = System.currentTimeMillis()
+        // 没拿到合格 assignment 的目标进入冷却，避免每次挂载都为一个分配不出的角色重烧模型
+        eligible.forEach { target ->
+            val pair = target.targetType to target.targetId
+            if (pair !in assignmentIndex.keys) {
+                failedUntil[cooldownKey(workKey, pair.first, pair.second)] = now + FAIL_COOLDOWN_MS
+                CastingDebugLog.add("选音", "冷却：${target.name}（${FAIL_COOLDOWN_MS / 60000} 分钟内不再重试）")
+            }
+        }
         eligible.forEach { target ->
             val assignment = assignmentIndex[target.targetType to target.targetId] ?: return@forEach
             val speakerId = assignment.speakerId?.takeIf { it in target.candidateSpeakerIds } ?: return@forEach
+            val provisional = assignment.confidence < MIN_AUTO_CONFIDENCE
+            val mode = if (provisional) {
+                BookTtsVoiceBinding.BindingMode.PROVISIONAL
+            } else {
+                BookTtsVoiceBinding.BindingMode.AUTO
+            }
             val binding = if (scriptHost) {
                 val parts = speakerId.split('\n')
                 BookTtsVoiceBinding(
@@ -643,7 +690,7 @@ object BookTtsCastingCoordinator {
                     targetId = target.targetId,
                     engineId = parts.getOrElse(0) { "" },
                     speakerId = parts.getOrElse(1) { "" },
-                    bindingMode = BookTtsVoiceBinding.BindingMode.AUTO,
+                    bindingMode = mode,
                     updatedAt = now
                 )
             } else {
@@ -652,14 +699,15 @@ object BookTtsCastingCoordinator {
                     targetType = target.targetType,
                     targetId = target.targetId,
                     speakerId = speakerId,
-                    bindingMode = BookTtsVoiceBinding.BindingMode.AUTO,
+                    bindingMode = mode,
                     updatedAt = now
                 )
             }
             dao.insertBinding(binding)
             CastingDebugLog.add(
                 "选音",
-                "绑定 ${target.name} → ${speakerId.take(48)}（置信度 ${assignment.confidence}）"
+                "绑定 ${target.name} → ${speakerId.take(48)}（置信度 ${assignment.confidence}" +
+                    (if (provisional) "，临时" else "") + "）"
             )
             saved++
         }
@@ -705,7 +753,50 @@ object BookTtsCastingCoordinator {
         } else {
             speakers
         }
-        return filtered.take(MAX_CANDIDATES_PER_TARGET)
+        // 直接 take(N) 会按库里原有顺序截断，实测会出现「候选全是女声」而角色是男的，
+        // 模型看到清一色同性候选只能判 unassigned。这里按性别交叉取样，保证候选有覆盖面。
+        return interleaveByGender(filtered).take(MAX_CANDIDATES_PER_TARGET)
+    }
+
+    /** 手动绑定与已确认的自动绑定不再动；临时绑定允许下一次用更高置信度覆盖。 */
+    private fun BookTtsVoiceBinding?.blocksAutoAssign(): Boolean {
+        if (this == null) return false
+        return bindingMode != BookTtsVoiceBinding.BindingMode.PROVISIONAL
+    }
+
+    private fun cooldownKey(workKey: String, targetType: String, targetId: Long): String =
+        workKey + "|" + targetType + "|" + targetId
+
+    /** 失败冷却：在冷却期内的角色本轮直接跳过。 */
+    private fun isCoolingDown(workKey: String, targetType: String, targetId: Long): Boolean {
+        val key = cooldownKey(workKey, targetType, targetId)
+        val until = failedUntil[key] ?: return false
+        if (until <= System.currentTimeMillis()) {
+            failedUntil.remove(key)
+            return false
+        }
+        return true
+    }
+
+    /** 按 gender 分组轮流取，得到男/女/未知交替的候选序列。 */
+    private fun interleaveByGender(list: List<TtsVoiceInfo>): List<TtsVoiceInfo> {
+        val groups = list.groupBy { it.gender.lowercase().ifBlank { BookRole.Gender.UNKNOWN } }
+        if (groups.size <= 1) return list
+        val keys = groups.keys.toList()
+        val iterators = keys.associateWith { groups.getValue(it).iterator() }
+        val result = ArrayList<TtsVoiceInfo>(list.size)
+        var added = true
+        while (added) {
+            added = false
+            keys.forEach { key ->
+                val iterator = iterators.getValue(key)
+                if (iterator.hasNext()) {
+                    result += iterator.next()
+                    added = true
+                }
+            }
+        }
+        return result
     }
 
     private fun BookRole.toCastingTarget(speakers: List<TtsVoiceInfo>): CastingTarget = CastingTarget(
@@ -725,8 +816,9 @@ object BookTtsCastingCoordinator {
             name = name,
             gender = gender,
             occurrenceCount = occurrenceCount,
-            // 台词样本只保留极短片段：太长既占上下文，也容易触发模型的内容审核拒答
-            samples = parseAliases(samplesJson).take(2).map { it.take(16) },
+            // 台词样本是判断语气气质的主要依据，保留 3 条、每条至多 60 字；
+            // 若因此触发内容审核，下面有「去样本单角色重试」的降级路径兜底。
+            samples = parseAliases(samplesJson).take(3).map { it.take(60) },
             candidateSpeakerIds = narrowCandidates(speakers, gender).map { it.id }
         )
 
