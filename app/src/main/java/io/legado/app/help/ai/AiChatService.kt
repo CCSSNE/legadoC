@@ -139,7 +139,7 @@ object AiChatService {
                 AppLog.putAi(
                     "FETCH_MODELS EMPTY\nprovider=${provider.name}\nurl=$modelsUrl\nresponse=${payload.take(500)}"
                 )
-                return@use emptyList()
+                return@use emptyList<String>()
             }
             val result = buildList {
                 for (index in 0 until data.length()) {
