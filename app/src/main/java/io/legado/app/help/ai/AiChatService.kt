@@ -121,7 +121,7 @@ object AiChatService {
             }
             addHeaders(AiCreationProviderStore.parseCustomHeaders(provider.headers.orEmpty()))
         }
-        response.use { rawResponse ->
+        return response.use { rawResponse ->
             val payload = rawResponse.body?.string().orEmpty()
             if (!rawResponse.isSuccessful) {
                 val reason = extractError(payload).ifBlank {
@@ -150,7 +150,7 @@ object AiChatService {
             AppLog.putAi(
                 "FETCH_MODELS SUCCESS\nprovider=${provider.name}\nurl=$modelsUrl\ncount=${result.size}"
             )
-            return result
+            return@use result
         }
     }
 
