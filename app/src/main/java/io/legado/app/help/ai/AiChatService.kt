@@ -111,8 +111,10 @@ object AiChatService {
     suspend fun fetchModels(provider: AiProviderConfig): List<String> {
         val baseUrl = provider.baseUrl.trim()
         require(baseUrl.isNotBlank()) { "供应商 API 地址为空" }
+        val modelsUrl = resolveModelsUrl(baseUrl)
+        AppLog.putAi("FETCH_MODELS START\nprovider=${provider.name}\nurl=$modelsUrl")
         val response = okHttpClient.newCallResponse {
-            url(resolveModelsUrl(baseUrl))
+            url(modelsUrl)
             addHeader("Accept", "application/json")
             provider.apiKey.trim().takeIf { it.isNotBlank() }?.let {
                 addHeader("Authorization", "Bearer $it")
@@ -122,21 +124,33 @@ object AiChatService {
         response.use { rawResponse ->
             val payload = rawResponse.body?.string().orEmpty()
             if (!rawResponse.isSuccessful) {
+                val reason = extractError(payload).ifBlank {
+                    "${rawResponse.code} ${rawResponse.message}"
+                }
+                AppLog.putAi("FETCH_MODELS FAILED\nprovider=${provider.name}\nurl=$modelsUrl\nreason=$reason")
                 throw AiChatException(
-                    message = "模型服务请求失败：" + extractError(payload).ifBlank {
-                        "${rawResponse.code} ${rawResponse.message}"
-                    },
-                    debugLog = "url=${resolveModelsUrl(baseUrl)}\nresponse=$payload\n"
+                    message = "模型服务请求失败：" + reason,
+                    debugLog = "url=$modelsUrl\nresponse=$payload\n"
                 )
             }
             val root = JSONObject(payload)
-            val data = root.optJSONArray("data") ?: return emptyList()
-            return buildList {
+            val data = root.optJSONArray("data")
+            if (data == null) {
+                AppLog.putAi(
+                    "FETCH_MODELS EMPTY\nprovider=${provider.name}\nurl=$modelsUrl\nresponse=${payload.take(500)}"
+                )
+                return@use emptyList()
+            }
+            val result = buildList {
                 for (index in 0 until data.length()) {
                     val item = data.optJSONObject(index) ?: continue
                     item.optString("id").trim().takeIf { it.isNotBlank() }?.let(::add)
                 }
             }.distinct()
+            AppLog.putAi(
+                "FETCH_MODELS SUCCESS\nprovider=${provider.name}\nurl=$modelsUrl\ncount=${result.size}"
+            )
+            return result
         }
     }
 
