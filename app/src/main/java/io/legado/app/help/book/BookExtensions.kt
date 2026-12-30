@@ -37,6 +37,13 @@ import kotlin.math.max
 import kotlin.math.min
 
 
+/** 只有文本书源才计入最近阅读、阅读时长和历史记录。 */
+val Book.isTextMedia: Boolean
+    get() = mediaType == BookMediaType.text &&
+        !isType(BookType.audio) &&
+        !isType(BookType.image) &&
+        !isType(BookType.video)
+
 val Book.isAudio: Boolean
     get() = isType(BookType.audio)
 

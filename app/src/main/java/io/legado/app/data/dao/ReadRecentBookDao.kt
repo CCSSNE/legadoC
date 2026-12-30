@@ -15,6 +15,7 @@ interface ReadRecentBookDao {
         select books.* from readRecentBooks
         inner join books on readRecentBooks.bookUrl = books.bookUrl
         where books.name != ''
+        and books.mediaType = 0
         and readRecentBooks.bookUrl = (
             select innerRecent.bookUrl from readRecentBooks as innerRecent
             inner join books as innerBooks on innerRecent.bookUrl = innerBooks.bookUrl
@@ -30,7 +31,11 @@ interface ReadRecentBookDao {
     )
     fun recentBooks(limit: Int): List<Book>
 
-    @Query("select max(lastRead) from readRecentBooks")
+    @Query("""
+        select max(r.lastRead) from readRecentBooks r
+        inner join books b on r.bookUrl = b.bookUrl
+        where b.mediaType = 0
+    """)
     fun latestReadTime(): Long?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -38,6 +43,12 @@ interface ReadRecentBookDao {
 
     @Query("delete from readRecentBooks")
     fun clear()
+
+    @Query("""
+        delete from readRecentBooks
+        where bookUrl in (select bookUrl from books where mediaType != 0)
+    """)
+    fun deleteNonTextHistory(): Int
 
     @Query("delete from readRecentBooks where bookUrl = :bookUrl")
     fun delete(bookUrl: String)

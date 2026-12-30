@@ -110,6 +110,8 @@ class App : Application() {
             BookCover.toString()
             //启动书架状态匹配器（聚合主页等页面判断书籍是否在书架）
             BookshelfMatcher.start()
+            //清除旧版本留下的图片/音频/视频历史与阅读时长记录
+            io.legado.app.help.ReadRecordHelp.cleanupNonTextHistory()
             //清除过期数据
             appDb.cacheDao.clearDeadline(System.currentTimeMillis())
             //「一次性」创作素材不跨进程存活：清掉上次进程遗留的临时分区卡片

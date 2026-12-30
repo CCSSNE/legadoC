@@ -22,6 +22,7 @@ import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.book.isEpub
 import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.isImage
+import io.legado.app.help.book.isTextMedia
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.isPdf
 import io.legado.app.help.book.isSameNameAuthor
@@ -126,6 +127,8 @@ object ReadBook : CoroutineScope by MainScope() {
     val executor = globalExecutor
 
     fun markRecentRead(book: Book, readTime: Long = System.currentTimeMillis()) {
+        // 最近阅读只保存文本书源
+        if (!book.isTextMedia) return
         executor.execute {
             kotlin.runCatching {
                 book.durChapterTime = readTime
@@ -1163,8 +1166,10 @@ object ReadBook : CoroutineScope by MainScope() {
                 }
             }
             book.update()
-            appDb.readRecentBookDao.insert(ReadRecentBook(book.bookUrl, nowTime))
-            ReadRecordWidgetStore.updateRecentSnapshot(book, nowTime)
+            if (book.isTextMedia) {
+                appDb.readRecentBookDao.insert(ReadRecentBook(book.bookUrl, nowTime))
+                ReadRecordWidgetStore.updateRecentSnapshot(book, nowTime)
+            }
         }.onFailure {
             AppLog.put("保存书籍阅读进度信息出错\n$it", it)
         }
