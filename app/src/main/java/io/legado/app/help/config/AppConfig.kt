@@ -634,15 +634,50 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             if (name.isEmpty() || id.isEmpty()) {
                 null
             } else {
+                val rawBaseUrl = provider.baseUrl.trim()
+                val rawApiKey = provider.apiKey.trim()
+                // 兼容 Magpie 网关导出的 key 文件：
+                // 格式为 name=external / id=... / key=... / endpoint=https://.../v1 / created=...
+                // 用户整份粘贴到 API Key/Base URL 时，取出真正字段，避免多行值导致 401/无法连接。
+                val endpointInBase = extractKeyFileField(rawBaseUrl, "endpoint")
+                val endpointInKey = extractKeyFileField(rawApiKey, "endpoint")
+                val keyInApiKey = extractKeyFileField(rawApiKey, "key") ?: rawApiKey
+                val baseUrl = when {
+                    endpointInBase != null -> endpointInBase
+                    isLoopbackUrl(rawBaseUrl) && endpointInKey != null -> endpointInKey
+                    endpointInKey != null && rawBaseUrl.isBlank() -> endpointInKey
+                    else -> rawBaseUrl
+                }
                 provider.copy(
                     id = id,
                     name = name,
-                    baseUrl = provider.baseUrl.trim(),
-                    apiKey = provider.apiKey.trim(),
+                    baseUrl = baseUrl,
+                    apiKey = keyInApiKey,
                     headers = provider.headers?.trim().orEmpty()
                 )
             }
         }.distinctBy { it.id }
+    }
+
+    /** 从 Magpie key 文件整段文本里取指定字段。 */
+    private fun extractKeyFileField(raw: String, field: String): String? {
+        if (raw.isBlank()) return null
+        val prefix = "$field="
+        return raw.lineSequence()
+            .map { it.trim() }
+            .firstOrNull { it.startsWith(prefix, ignoreCase = true) }
+            ?.substringAfter("=")
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+    }
+
+    private fun isLoopbackUrl(raw: String): Boolean {
+        return runCatching {
+            val host = java.net.URI(
+                if (raw.contains("://")) raw else "http://$raw"
+            ).host?.lowercase().orEmpty()
+            host == "127.0.0.1" || host == "localhost" || host == "0.0.0.0"
+        }.getOrDefault(false)
     }
 
     private fun normalizeAiModels(
