@@ -71,6 +71,12 @@ object ReadRecordWidgetStore {
         updateAllWidgets()
     }
 
+    fun removeNonTextSnapshots() {
+        val current = loadRecentSnapshots().filter { it.mediaType == BookMediaType.text }
+        saveRecentSnapshots(current)
+        updateAllWidgets()
+    }
+
     fun loadRecentSnapshots(): List<ReadRecentVisualSnapshot> {
         val raw = appCtx.getPrefString(PreferKey.readRecordRecentSnapshots).orEmpty()
         if (raw.isBlank()) return emptyList()
@@ -105,6 +111,7 @@ object ReadRecordWidgetStore {
     fun loadRecentVisualItems(limit: Int): List<ReadRecentVisualItem> {
         val booksByUrl = appDb.bookDao.allReadRecordInfo.associateBy { it.bookUrl }
         return loadRecentSnapshots()
+            .filter { it.mediaType == BookMediaType.text }
             .sortedByDescending { it.lastRead }
             .distinctBy { it.identityKey() }
             .take(limit)

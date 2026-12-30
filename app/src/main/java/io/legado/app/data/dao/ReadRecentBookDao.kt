@@ -44,6 +44,12 @@ interface ReadRecentBookDao {
     @Query("delete from readRecentBooks")
     fun clear()
 
+    @Query("""
+        delete from readRecentBooks
+        where bookUrl in (select bookUrl from books where mediaType != 0)
+    """)
+    fun deleteNonTextHistory()
+
     @Query("delete from readRecentBooks where bookUrl = :bookUrl")
     fun delete(bookUrl: String)
 
