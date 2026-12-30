@@ -18,6 +18,9 @@ interface AiChapterPurifyRecordDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun insert(record: AiChapterPurifyRecord)
 
+    @Query("delete from ai_chapter_purify_records where bookUrl = :bookUrl and chapterIndex = :chapterIndex")
+    fun delete(bookUrl: String, chapterIndex: Int)
+
     @Query("delete from ai_chapter_purify_records where bookUrl = :bookUrl")
     fun deleteByBookUrl(bookUrl: String)
 }

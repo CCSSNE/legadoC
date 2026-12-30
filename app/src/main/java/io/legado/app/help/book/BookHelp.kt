@@ -59,6 +59,8 @@ import kotlin.math.min
 
 @Suppress("unused", "ConstPropertyName")
 object BookHelp {
+    const val PURIFIED_SUFFIX = "pf"
+
     private val downloadDir: File = appCtx.externalFiles
     private const val cacheFolderName = "book_cache"
     private const val cacheImageFolderName = "images"
@@ -208,6 +210,9 @@ object BookHelp {
         if (content.isEmpty()) return
         //保存文本
         getPrimaryContentFile(book, bookChapter).createFileIfNotExist().writeText(content)
+        // 原始正文变化后，旧净化层和对应处理记录都必须失效
+        delPurifiedContent(book, bookChapter)
+        appDb.aiChapterPurifyRecordDao.delete(book.bookUrl, bookChapter.index)
         // 清理旧的 index 型文件，避免重复占用和命中过期缓存
         getLegacyContentFile(book, bookChapter)
             ?.takeIf { it.absolutePath != getPrimaryContentFile(book, bookChapter).absolutePath }
@@ -407,6 +412,13 @@ object BookHelp {
      * 读取章节内容
      */
     fun getContent(book: Book, bookChapter: BookChapter): String? {
+        // 阅读/分析优先使用 AI 净化层的正文；净化层缺失时回退原始缓存正文。
+        getPurifiedContent(book, bookChapter)?.let { return it }
+        return getRawContent(book, bookChapter)
+    }
+
+    /** 原始缓存正文（不经过 AI 净化层），供净化服务生成/校验使用。 */
+    fun getRawContent(book: Book, bookChapter: BookChapter): String? {
         val primaryFile = getPrimaryContentFile(book, bookChapter)
         val file = getContentFileCandidates(book, bookChapter).firstOrNull { it.exists() }
         if (file != null) {
@@ -449,6 +461,31 @@ object BookHelp {
         return null
     }
 
+    /** 读取 AI 净化层正文。 */
+    fun getPurifiedContent(book: Book, bookChapter: BookChapter): String? {
+        val file = getContentFileCandidates(book, bookChapter, PURIFIED_SUFFIX)
+            .firstOrNull { it.isFile } ?: return null
+        return file.readText().takeIf { it.isNotBlank() }
+    }
+
+    /** 写入 AI 净化层正文；与原始正文同章节缓存目录、同缓存生命周期。 */
+    fun savePurifiedContent(book: Book, bookChapter: BookChapter, content: String): Boolean {
+        if (content.isBlank()) return false
+        val primary = getPrimaryContentFile(book, bookChapter, PURIFIED_SUFFIX)
+        primary.parentFile?.mkdirs()
+        primary.writeText(content)
+        getLegacyContentFile(book, bookChapter, PURIFIED_SUFFIX)
+            ?.takeIf { it.absolutePath != primary.absolutePath }
+            ?.delete()
+        return true
+    }
+
+    fun delPurifiedContent(book: Book, bookChapter: BookChapter) {
+        getContentFileCandidates(book, bookChapter, PURIFIED_SUFFIX).forEach {
+            if (it.exists()) it.delete()
+        }
+    }
+
     /**
      * 删除章节内容
      */
@@ -456,6 +493,8 @@ object BookHelp {
         getContentFileCandidates(book, bookChapter).forEach {
             if (it.exists()) it.delete()
         }
+        delPurifiedContent(book, bookChapter)
+        appDb.aiChapterPurifyRecordDao.delete(book.bookUrl, bookChapter.index)
     }
 
     /**

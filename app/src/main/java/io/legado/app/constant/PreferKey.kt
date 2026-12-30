@@ -75,6 +75,16 @@ object PreferKey {
     const val bdNarrationVoices = "bdNarrationVoices"
     const val bdDialogueVoices = "bdDialogueVoices"
     const val aiMultiVoice = "aiMultiVoice"
+    /** 朗读页角色标注：开启后朗读按分镜角色切换音色，并在阅读页展示角色名。 */
+    const val readAloudRoleMark = "readAloudRoleMark"
+    /** 阅读页显示对话角色标注：按 AI 分镜在正文左引号上方绘制角色名，点击可进入角色编辑。 */
+    const val showRoleAnnotation = "showRoleAnnotation"
+    /** 角色标注上下偏移（dp）：正数向上、负数向下。 */
+    const val roleAnnotationOffset = "roleAnnotationOffset"
+
+    /** 禁止弹出验证/内置浏览器：书源请求需要人机验证时直接失败，不弹 WebView。 */
+    const val preventSourceVerification = "preventSourceVerification"
+
     const val aiNarratorSpeakerId = "aiNarratorSpeakerId"
     const val aiDialogueMaleSpeakerId = "aiDialogueMaleSpeakerId"
     const val aiDialogueFemaleSpeakerId = "aiDialogueFemaleSpeakerId"
@@ -146,6 +156,7 @@ object PreferKey {
     const val aiChapterPurifyTypoEnabled = "aiChapterPurifyTypoEnabled"
     const val aiChapterPurifyNoiseEnabled = "aiChapterPurifyNoiseEnabled"
     const val aiChapterPurifyAdEnabled = "aiChapterPurifyAdEnabled"
+    const val aiChapterPurifyDialogueEnabled = "aiChapterPurifyDialogueEnabled"
     const val aiChapterPurifySummaryEnabled = "aiChapterPurifySummaryEnabled"
     const val aiCreationReuseCurrentModel = "aiCreationReuseCurrentModel"
     const val aiCreationProvider = "aiCreationProvider"
@@ -360,6 +371,7 @@ object PreferKey {
     const val tocUiUseReplace = "tocUiUseReplace"
     const val tocCountWords = "tocCountWords"
     const val enableReadRecord = "enableReadRecord"
+    const val readRecordExcludeBooks = "readRecordExcludeBooks"
     const val readRecordComponents = "readRecordComponents"
     const val readRecordRecentSnapshots = "readRecordRecentSnapshots"
     const val readRecordGoalConfig = "readRecordGoalConfig"
@@ -496,6 +508,30 @@ object PreferKey {
     const val uiFontColorN = "uiFontColorNight"
     const val titleFontColor = "titleFontColor"
     const val titleFontColorN = "titleFontColorNight"
+
+    // AI 朗读音效与背景音乐
+    const val aloudBgmEnabled = "aloudBgmEnabled"
+    const val aloudBgmVolume = "aloudBgmVolume"
+    const val aloudBgmMinSegmentMs = "aloudBgmMinSegmentMs"
+    const val proxyEnabled = "proxyEnabled"
+    const val proxyUrl = "proxyUrl"
+    const val proxyWhitelist = "proxyWhitelist"
+    const val mihomoEnabled = "mihomoEnabled"
+    const val mihomoSubscription = "mihomoSubscription"
+    const val aloudSoundRuleMode = "aloudSoundRuleMode"
+    const val aloudSoundCueOffsetChars = "aloudSoundCueOffsetChars"
+    const val aloudSoundEffectVolume = "aloudSoundEffectVolume"
+    const val aloudSoundAiMatch = "aloudSoundAiMatch"
+    const val aloudSoundAnalysisChars = "aloudSoundAnalysisChars"
+    const val aloudSoundThinking = "aloudSoundThinking"
+    const val aloudSoundPromptBgm = "aloudSoundPromptBgm"
+    const val aloudSoundPromptExtract = "aloudSoundPromptExtract"
+    const val aloudSoundPromptPick = "aloudSoundPromptPick"
+    const val aloudSoundPromptBgmSegments = "aloudSoundPromptBgmSegments"
+    const val aloudSoundRootDir = "aloudSoundRootDir"
+    const val aloudSoundTreeUri = "aloudSoundTreeUri"
+    const val aloudBgmTreeUri = "aloudBgmTreeUri"
+    const val aloudBgmDirPath = "aloudBgmDirPath"
 
     const val showReadTitleAddition = "showReadTitleAddition"
     const val readBarStyleFollowPage = "readBarStyleFollowPage"

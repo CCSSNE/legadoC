@@ -100,6 +100,25 @@ object AiStoryboardBatchAnalyzer {
      * 单章分析：离线构建 TextChapter（pageSplit=false），正文与朗读段落同源。
      * force=true 时忽略已有缓存重新生成。
      */
+    /**
+     * 用指定正文直接重生成分镜并同步角色（供 AI 净化正文层刷新，不依赖 ReadBook 当前排版缓存）。
+     */
+    suspend fun analyzeChapterByContent(
+        book: Book,
+        chapterIndex: Int,
+        chapterTitle: String,
+        content: String,
+        force: Boolean = true
+    ): ChapterStoryboard = withContext(Dispatchers.IO) {
+        val storyboard = if (force) {
+            AiTtsStoryboardHelper.regenerate(book, chapterIndex, chapterTitle, content)
+        } else {
+            AiTtsStoryboardHelper.getOrGenerate(book, chapterIndex, chapterTitle, content)
+        }
+        val workKey = BookTtsAutomationConfig.workKeyOf(book.name, book.author)
+        BookTtsCastingCoordinator.syncCastRoles(workKey, chapterIndex, storyboard)
+    }
+
     suspend fun analyzeChapter(
         book: Book,
         chapterIndex: Int,

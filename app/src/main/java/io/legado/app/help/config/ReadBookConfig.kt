@@ -26,13 +26,11 @@ import io.legado.app.utils.getFile
 import io.legado.app.utils.getMeanColor
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.getPrefInt
-import io.legado.app.utils.getPrefLong
 import io.legado.app.utils.getPrefString
 import io.legado.app.utils.hexString
 import io.legado.app.utils.isContentScheme
 import io.legado.app.utils.putPrefBoolean
 import io.legado.app.utils.putPrefInt
-import io.legado.app.utils.putPrefLong
 import io.legado.app.utils.putPrefString
 import io.legado.app.utils.resizeAndRecycle
 import splitties.init.appCtx
@@ -75,247 +73,6 @@ object ReadBookConfig {
     var eyePageGazePointSize: Int
         get() = appCtx.getPrefInt("eyePageGazePointSize", 20)
         set(value) = appCtx.putPrefInt("eyePageGazePointSize", value)
-
-    // 眼动图像处理：默认值为中性/关闭，读取入口统一在 EyeImageAdjustment.fromConfig()。
-    var eyePageImageGain: Int
-        get() = appCtx.getPrefInt("eyePageImageGain", 100)
-        set(value) = appCtx.putPrefInt("eyePageImageGain", value)
-
-    var eyePageImageGamma: Int
-        get() = appCtx.getPrefInt("eyePageImageGamma", 100)
-        set(value) = appCtx.putPrefInt("eyePageImageGamma", value)
-
-    var eyePageImageContrast: Int
-        get() = appCtx.getPrefInt("eyePageImageContrast", 100)
-        set(value) = appCtx.putPrefInt("eyePageImageContrast", value)
-
-    var eyePageImageSaturation: Int
-        get() = appCtx.getPrefInt("eyePageImageSaturation", 100)
-        set(value) = appCtx.putPrefInt("eyePageImageSaturation", value)
-
-    var eyePageImageEv: Int
-        get() = appCtx.getPrefInt("eyePageImageEv", 0)
-        set(value) = appCtx.putPrefInt("eyePageImageEv", value)
-
-    var eyePageImageNoiseReduction: Int
-        get() = appCtx.getPrefInt("eyePageImageNoiseReduction", -1)
-        set(value) = appCtx.putPrefInt("eyePageImageNoiseReduction", value)
-
-    var eyePageImageAntibanding: Int
-        get() = appCtx.getPrefInt("eyePageImageAntibanding", -1)
-        set(value) = appCtx.putPrefInt("eyePageImageAntibanding", value)
-
-    var eyePageImageLowLightBoost: Boolean
-        get() = appCtx.getPrefBoolean("eyePageImageLowLightBoost", false)
-        set(value) = appCtx.putPrefBoolean("eyePageImageLowLightBoost", value)
-
-    var eyePageImageAeLock: Boolean
-        get() = appCtx.getPrefBoolean("eyePageImageAeLock", false)
-        set(value) = appCtx.putPrefBoolean("eyePageImageAeLock", value)
-
-    var eyePageImageCaptureSize: String
-        get() = appCtx.getPrefString("eyePageImageCaptureSize") ?: ""
-        set(value) = appCtx.putPrefString("eyePageImageCaptureSize", value)
-
-    var eyePageImageBlack: Int
-        get() = appCtx.getPrefInt("eyePageImageBlack", 16)
-        set(value) = appCtx.putPrefInt("eyePageImageBlack", value)
-
-    var eyePageImageWhite: Int
-        get() = appCtx.getPrefInt("eyePageImageWhite", 235)
-        set(value) = appCtx.putPrefInt("eyePageImageWhite", value)
-
-    var eyePageImageManualExposure: Boolean
-        get() = appCtx.getPrefBoolean("eyePageImageManualExposure", false)
-        set(value) = appCtx.putPrefBoolean("eyePageImageManualExposure", value)
-
-    var eyePageImageIso: Int
-        get() = appCtx.getPrefInt("eyePageImageIso", 400)
-        set(value) = appCtx.putPrefInt("eyePageImageIso", value)
-
-    var eyePageImageExposureNs: Long
-        get() = appCtx.getPrefLong("eyePageImageExposureNs", 33_333_333L)
-        set(value) = appCtx.putPrefLong("eyePageImageExposureNs", value)
-
-    var eyePageImageAeFpsLower: Int
-        get() = appCtx.getPrefInt("eyePageImageAeFpsLower", 0)
-        set(value) = appCtx.putPrefInt("eyePageImageAeFpsLower", value)
-
-    var eyePageImageZoomPercent: Int
-        get() = appCtx.getPrefInt("eyePageImageZoomPercent", 100)
-        set(value) = appCtx.putPrefInt("eyePageImageZoomPercent", value)
-
-    var eyePageSampleFps: Int
-        get() = appCtx.getPrefInt("eyePageSampleFps", 10)
-        set(value) = appCtx.putPrefInt("eyePageSampleFps", value)
-
-    var eyePageBottomZonePercent: Int
-        get() = appCtx.getPrefInt("eyePageBottomZonePercent", 15)
-        set(value) = appCtx.putPrefInt("eyePageBottomZonePercent", value)
-
-    var eyePageBottomDwellMs: Int
-        get() = appCtx.getPrefInt("eyePageBottomDwellMs", 100)
-        set(value) = appCtx.putPrefInt("eyePageBottomDwellMs", value)
-
-    var eyePageUpwardDwellMs: Int
-        get() = appCtx.getPrefInt("eyePageUpwardDwellMs", 180)
-        set(value) = appCtx.putPrefInt("eyePageUpwardDwellMs", value)
-
-    var eyePageReadyWindowMs: Int
-        get() = appCtx.getPrefInt("eyePageReadyWindowMs", 3000)
-        set(value) = appCtx.putPrefInt("eyePageReadyWindowMs", value)
-
-    var eyePageCooldownMs: Int
-        get() = appCtx.getPrefInt("eyePageCooldownMs", 3000)
-        set(value) = appCtx.putPrefInt("eyePageCooldownMs", value)
-
-    var eyePageFaceDetectConfidence: Int
-        get() = appCtx.getPrefInt("eyePageFaceDetectConfidence", 50)
-        set(value) = appCtx.putPrefInt("eyePageFaceDetectConfidence", value)
-
-    var eyePageFacePresenceConfidence: Int
-        get() = appCtx.getPrefInt("eyePageFacePresenceConfidence", 50)
-        set(value) = appCtx.putPrefInt("eyePageFacePresenceConfidence", value)
-
-    var eyePageFaceTrackingConfidence: Int
-        get() = appCtx.getPrefInt("eyePageFaceTrackingConfidence", 50)
-        set(value) = appCtx.putPrefInt("eyePageFaceTrackingConfidence", value)
-
-    var eyePageMaxFaces: Int
-        get() = appCtx.getPrefInt("eyePageMaxFaces", 2)
-        set(value) = appCtx.putPrefInt("eyePageMaxFaces", value)
-
-    var eyePageMinEyeWidthPx: Int
-        get() = appCtx.getPrefInt("eyePageMinEyeWidthPx", 8)
-        set(value) = appCtx.putPrefInt("eyePageMinEyeWidthPx", value)
-
-    var eyePageMinEyeAperturePercent: Int
-        get() = appCtx.getPrefInt("eyePageMinEyeAperturePercent", 12)
-        set(value) = appCtx.putPrefInt("eyePageMinEyeAperturePercent", value)
-
-    var eyePageMaxEyeDiffPercent: Int
-        get() = appCtx.getPrefInt("eyePageMaxEyeDiffPercent", 8)
-        set(value) = appCtx.putPrefInt("eyePageMaxEyeDiffPercent", value)
-
-    var eyePageMinInterEyeWidthPx: Int
-        get() = appCtx.getPrefInt("eyePageMinInterEyeWidthPx", 30)
-        set(value) = appCtx.putPrefInt("eyePageMinInterEyeWidthPx", value)
-
-    var eyePageAutoFpsExtension: Boolean
-        get() = appCtx.getPrefBoolean("eyePageAutoFpsExtension", false)
-        set(value) = appCtx.putPrefBoolean("eyePageAutoFpsExtension", value)
-
-    var eyePageExtensionFpsFloor: Int
-        get() = appCtx.getPrefInt("eyePageTakeoverFpsFloor", 10)
-        set(value) = appCtx.putPrefInt("eyePageTakeoverFpsFloor", value)
-
-    var eyePageCameraGapMs: Int
-        get() = appCtx.getPrefInt("eyePageCameraGapMs", 0)
-        set(value) = appCtx.putPrefInt("eyePageCameraGapMs", value)
-
-    var eyePageDwellElapsedCapMs: Int
-        get() = appCtx.getPrefInt("eyePageDwellElapsedCapMs", 250)
-        set(value) = appCtx.putPrefInt("eyePageDwellElapsedCapMs", value)
-
-    var eyePageBlinkToleranceMs: Int
-        get() = appCtx.getPrefInt("eyePageBlinkToleranceMs", 500)
-        set(value) = appCtx.putPrefInt("eyePageBlinkToleranceMs", value)
-
-    var eyePageUpperZoneMinPercent: Int
-        get() = appCtx.getPrefInt("eyePageUpperZoneMinPercent", -50)
-        set(value) = appCtx.putPrefInt("eyePageUpperZoneMinPercent", value)
-
-    var eyePageUpperZoneMaxPercent: Int
-        get() = appCtx.getPrefInt("eyePageUpperZoneMaxPercent", 45)
-        set(value) = appCtx.putPrefInt("eyePageUpperZoneMaxPercent", value)
-
-    var eyePageHeadPoseLimitPercent: Int
-        get() = appCtx.getPrefInt("eyePageHeadPoseLimitPercent", 12)
-        set(value) = appCtx.putPrefInt("eyePageHeadPoseLimitPercent", value)
-
-    var eyePageHeadScaleTolerancePercent: Int
-        get() = appCtx.getPrefInt("eyePageHeadScaleTolerancePercent", 20)
-        set(value) = appCtx.putPrefInt("eyePageHeadScaleTolerancePercent", value)
-
-    var eyePageCalibrationMinSpanPermille: Int
-        get() = appCtx.getPrefInt("eyePageCalibrationMinSpanPermille", 8)
-        set(value) = appCtx.putPrefInt("eyePageCalibrationMinSpanPermille", value)
-
-    var eyePageCalibrationSpanNoiseMult: Int
-        get() = appCtx.getPrefInt("eyePageCalibrationSpanNoiseMult", 3)
-        set(value) = appCtx.putPrefInt("eyePageCalibrationSpanNoiseMult", value)
-
-    var eyePageCalibrationDurationMs: Int
-        get() = appCtx.getPrefInt("eyePageCalibrationDurationMs", 1500)
-        set(value) = appCtx.putPrefInt("eyePageCalibrationDurationMs", value)
-
-    var eyePageCalibrationSamples: Int
-        get() = appCtx.getPrefInt("eyePageCalibrationSamples", 12)
-        set(value) = appCtx.putPrefInt("eyePageCalibrationSamples", value)
-
-    var eyePageCalibrationStartIgnoreMs: Int
-        get() = appCtx.getPrefInt("eyePageCalibrationStartIgnoreMs", 700)
-        set(value) = appCtx.putPrefInt("eyePageCalibrationStartIgnoreMs", value)
-
-    var eyePageCalibrationGapResetMs: Int
-        get() = appCtx.getPrefInt("eyePageCalibrationGapResetMs", 700)
-        set(value) = appCtx.putPrefInt("eyePageCalibrationGapResetMs", value)
-
-    var eyePageCalibrationSampleWindowMs: Int
-        get() = appCtx.getPrefInt("eyePageCalibrationSampleWindowMs", 5000)
-        set(value) = appCtx.putPrefInt("eyePageCalibrationSampleWindowMs", value)
-
-    var eyePageCalibrationNoiseLimitPermille: Int
-        get() = appCtx.getPrefInt("eyePageCalibrationNoiseLimitPermille", 25)
-        set(value) = appCtx.putPrefInt("eyePageCalibrationNoiseLimitPermille", value)
-
-    var eyePageCalibrationRetryCount: Int
-        get() = appCtx.getPrefInt("eyePageCalibrationRetryCount", 1)
-        set(value) = appCtx.putPrefInt("eyePageCalibrationRetryCount", value)
-
-    var eyePageCalibrationPrepareMs: Int
-        get() = appCtx.getPrefInt("eyePageCalibrationPrepareMs", 3000)
-        set(value) = appCtx.putPrefInt("eyePageCalibrationPrepareMs", value)
-
-    var eyePageCalibrationTimeoutMs: Int
-        get() = appCtx.getPrefInt("eyePageCalibrationTimeoutMs", 20000)
-        set(value) = appCtx.putPrefInt("eyePageCalibrationTimeoutMs", value)
-
-    var eyePageStaleFrameMs: Int
-        get() = appCtx.getPrefInt("eyePageStaleFrameMs", 350)
-        set(value) = appCtx.putPrefInt("eyePageStaleFrameMs", value)
-
-    var eyePageTakeoverTargetLuma: Int
-        get() = appCtx.getPrefInt("eyePageTakeoverTargetLuma", 100)
-        set(value) = appCtx.putPrefInt("eyePageTakeoverTargetLuma", value)
-
-    var eyePageTakeoverIntervalMs: Int
-        get() = appCtx.getPrefInt("eyePageTakeoverIntervalMs", 250)
-        set(value) = appCtx.putPrefInt("eyePageTakeoverIntervalMs", value)
-
-    var eyePageTakeoverGainExpPercent: Int
-        get() = appCtx.getPrefInt("eyePageTakeoverGainExpPercent", 40)
-        set(value) = appCtx.putPrefInt("eyePageTakeoverGainExpPercent", value)
-
-    var eyePageTakeoverMaxStepPercent: Int
-        get() = appCtx.getPrefInt("eyePageTakeoverMaxStepPercent", 190)
-        set(value) = appCtx.putPrefInt("eyePageTakeoverMaxStepPercent", value)
-
-    var eyePageMeterStep: Int
-        get() = appCtx.getPrefInt("eyePageMeterStep", 4)
-        set(value) = appCtx.putPrefInt("eyePageMeterStep", value)
-
-    var eyePageFloatingPreview: Boolean
-        get() = appCtx.getPrefBoolean("eyePageFloatingPreview", false)
-        set(value) = appCtx.putPrefBoolean("eyePageFloatingPreview", value)
-
-    var eyePageBottomGuideEnabled: Boolean
-        get() = appCtx.getPrefBoolean("eyePageBottomGuideEnabled", false)
-        set(value) = appCtx.putPrefBoolean("eyePageBottomGuideEnabled", value)
-
-    var eyePageDwellTimerEnabled: Boolean
-        get() = appCtx.getPrefBoolean("eyePageDwellTimerEnabled", false)
-        set(value) = appCtx.putPrefBoolean("eyePageDwellTimerEnabled", value)
 
     const val configFileName = "readConfig.json"
     const val shareConfigFileName = "shareReadConfig.json"
@@ -694,6 +451,14 @@ object ReadBookConfig {
 
     //配置写入读取
     var readBodyToLh = appCtx.getPrefBoolean(PreferKey.readBodyToLh, true)
+    /** 阅读页角色标注开关（动态读偏好，设置页切换后立即生效）。 */
+    val showRoleAnnotation: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.showRoleAnnotation, true)
+
+    /** 角色标注上下偏移，单位 dp（正数向上）。 */
+    val roleAnnotationOffset: Int
+        get() = appCtx.getPrefInt(PreferKey.roleAnnotationOffset, 0)
+
     var autoReadSpeed = appCtx.getPrefInt(PreferKey.autoReadSpeed, 10)
         set(value) {
             field = value

@@ -5,7 +5,6 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
@@ -29,7 +28,6 @@ import android.widget.TextView
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.widget.SwitchCompat
 import androidx.core.view.get
 import androidx.core.content.ContextCompat
 import androidx.core.view.doOnLayout
@@ -116,6 +114,8 @@ import io.legado.app.ui.book.changesource.ChangeBookSourceDialog
 import io.legado.app.ui.book.changesource.ChangeChapterSourceDialog
 import io.legado.app.ui.book.info.BookInfoActivity
 import io.legado.app.ui.book.read.config.IllustrationEditDialog
+import io.legado.app.ui.book.read.config.AiRoleEditDialog
+import io.legado.app.ui.book.read.config.AiMultiVoiceDialog
 import io.legado.app.ui.book.read.config.AutoReadDialog
 import io.legado.app.ui.book.read.config.BluetoothKeyMapping
 import io.legado.app.ui.book.read.config.BluetoothKeyMappingDialog
@@ -130,13 +130,7 @@ import io.legado.app.ui.book.read.config.ReadAloudDialog
 import io.legado.app.ui.book.read.config.ReadStyleDialog
 import io.legado.app.ui.book.read.config.TipConfigDialog.Companion.TIP_COLOR
 import io.legado.app.ui.book.read.config.TipConfigDialog.Companion.TIP_DIVIDER_COLOR
-import io.legado.app.ui.book.read.eye.EyeCameraCapabilities
-import io.legado.app.ui.book.read.eye.EyeCameraTelemetry
-import io.legado.app.ui.book.read.eye.EyeImageAdjustment
-import io.legado.app.ui.book.read.eye.EyeFloatingPreview
-import io.legado.app.ui.book.read.eye.EyeImageProcessingDialog
 import io.legado.app.ui.book.read.eye.EyePageTurner
-import io.legado.app.ui.book.read.eye.EyeRecognitionStats
 import io.legado.app.ui.book.read.page.ContentTextView
 import io.legado.app.ui.book.read.page.FooterCenterAction
 import io.legado.app.ui.book.read.page.ReadView
@@ -144,6 +138,7 @@ import io.legado.app.ui.book.read.page.SelectionHandleDrawable
 import io.legado.app.ui.book.read.page.delegate.ScrollPageDelegate
 import io.legado.app.ui.book.read.page.entities.PageDirection
 import io.legado.app.ui.book.read.page.entities.ReviewButton
+import io.legado.app.ui.book.read.page.entities.RoleAnnotation
 import io.legado.app.ui.book.read.page.entities.TextLine
 import io.legado.app.ui.book.read.page.entities.TextPage
 import io.legado.app.ui.book.read.page.provider.ChapterProvider
@@ -331,14 +326,6 @@ class ReadBookActivity : BaseReadBookActivity(),
     private var selectedReviewButton: ReviewButton? = null
     private var selectedSyntheticPara: SyntheticParaContent? = null
     private var eyePageTurner: EyePageTurner? = null
-    private var eyeImageDialogVisible = false
-    private var eyeImageDialog: EyeImageProcessingDialog? = null
-    private var eyePreviewDialogConsumer: ((Bitmap) -> Unit)? = null
-    private var eyeFloatingPreview: EyeFloatingPreview? = null
-    private var eyePreviewTurner: EyePageTurner? = null
-    private var eyeStatsConsumer: ((EyeRecognitionStats) -> Unit)? = null
-    private var eyeTelemetryConsumer: ((EyeCameraTelemetry) -> Unit)? = null
-    private var eyeCapabilityListener: ((EyeCameraCapabilities) -> Unit)? = null
     private var eyeGazePointColorPreview: View? = null
     private var eyePageTurnEnabled = ReadBookConfig.eyePageTurnEnabled
     private var readerResumed = false
@@ -514,12 +501,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         super.onConfigurationChanged(newConfig)
         eyePageTurner?.stop()
         eyePageTurner = null
-        stopEyePreviewTurner()
         startEyePageTurner()
-        if (eyePageTurner == null && (eyeImageDialogVisible || eyeFloatingPreview != null)) {
-            ensureEyePreviewTurner()
-            refreshEyePreviewConsumer()
-        }
         lastUiNightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         upSystemUiVisibility()
         binding.readView.upStatusBar()
@@ -552,12 +534,6 @@ class ReadBookActivity : BaseReadBookActivity(),
         super.onResume()
         readerResumed = true
         startEyePageTurner()
-        if (eyePageTurner == null) {
-            if (eyeImageDialogVisible) ensureEyePreviewTurner()
-            if (eyeFloatingPreview != null && ReadBookConfig.eyePageFloatingPreview) {
-                showEyeFloatingPreview()
-            }
-        }
         io.legado.app.help.agent.mcp.AgentReading.attach(this) { binding.readView.agentSelection() }
         ReadBook.readStartTime = System.currentTimeMillis()
         if (bookChanged) {
@@ -596,7 +572,6 @@ class ReadBookActivity : BaseReadBookActivity(),
     override fun onPause() {
         readerResumed = false
         eyePageTurner?.stop()
-        stopEyePreviewTurner()
         io.legado.app.help.agent.mcp.AgentReading.detach(this)
         super.onPause()
         autoPageStop()
@@ -731,7 +706,6 @@ class ReadBookActivity : BaseReadBookActivity(),
             R.id.menu_eye_page_turn -> toggleEyePageTurn()
             R.id.menu_eye_page_recalibrate -> recalibrateEyePageTurn()
             R.id.menu_eye_gaze_point -> toggleEyeGazePoint(item)
-            R.id.menu_eye_image_processing -> showEyeImageProcessingDialog()
             R.id.menu_change_source,
             R.id.menu_book_change_source -> {
                 binding.readMenu.runMenuOut()
@@ -1890,181 +1864,6 @@ class ReadBookActivity : BaseReadBookActivity(),
         eyePageTurner?.setGazePointEnabled(enabled)
     }
 
-    private fun showEyeImageProcessingDialog() {
-        binding.readMenu.runMenuOut()
-        if (eyePageTurner == null) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                toastOnUi(R.string.eye_page_permission_required)
-                return
-            }
-            ensureEyePreviewTurner()
-        }
-        if (eyeImageDialogVisible) return
-        if (ReadBookConfig.eyePageFloatingPreview && eyeFloatingPreview == null) {
-            showEyeFloatingPreview()
-        }
-        eyeImageDialogVisible = true
-        val dialog = EyeImageProcessingDialog()
-        eyeImageDialog = dialog
-        showDialogFragment(dialog)
-    }
-
-    private fun activeEyeTurner(): EyePageTurner? = eyePageTurner ?: eyePreviewTurner
-
-    private fun ensureEyePreviewTurner(): EyePageTurner? {
-        eyePageTurner?.let { return it }
-        eyePreviewTurner?.let { return it }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            return null
-        }
-        val turner = EyePageTurner(this, binding.root, binding.readerContent,
-            readingBlockReason = { "preview_only" },
-            canCalibrate = { false },
-            onReadyChanged = {},
-            onNextPage = {},
-            onError = { error ->
-                AppLog.put("眼动预览启动或识别失败", error)
-                stopEyePreviewTurner()
-                toastOnUi(getString(R.string.eye_page_error, error.localizedMessage ?: error.javaClass.simpleName))
-            },
-            onCancel = {},
-            onCameraStopped = {})
-        eyePreviewTurner = turner
-        turner.setImageAdjustment(EyeImageAdjustment.fromConfig())
-        bindEyeConsumers(turner)
-        turner.startPreviewOnly()
-        return turner
-    }
-
-    private fun stopEyePreviewTurner() {
-        val turner = eyePreviewTurner ?: return
-        eyePreviewTurner = null
-        turner.stop()
-    }
-
-    private fun bindEyeConsumers(turner: EyePageTurner) {
-        refreshEyePreviewConsumer()
-        turner.setStatsConsumer(eyeStatsConsumer)
-        turner.setTelemetryConsumer(eyeTelemetryConsumer)
-        turner.setCapabilityListener(eyeCapabilityListener)
-    }
-
-    internal fun applyEyeImageAdjustment(adjustment: EyeImageAdjustment) {
-        activeEyeTurner()?.setImageAdjustment(adjustment)
-    }
-
-    internal fun setPreviewConsumer(consumer: ((Bitmap) -> Unit)?) {
-        eyePreviewDialogConsumer = consumer
-        refreshEyePreviewConsumer()
-    }
-
-    internal fun eyeCameraCapabilities(): EyeCameraCapabilities? =
-        activeEyeTurner()?.eyeCameraCapabilities
-
-    internal fun setCapabilityListener(listener: ((EyeCameraCapabilities) -> Unit)?) {
-        eyeCapabilityListener = listener
-        activeEyeTurner()?.setCapabilityListener(listener)
-    }
-
-    internal fun setStatsConsumer(consumer: ((EyeRecognitionStats) -> Unit)?) {
-        eyeStatsConsumer = consumer
-        activeEyeTurner()?.setStatsConsumer(consumer)
-    }
-
-    internal fun setTelemetryConsumer(consumer: ((EyeCameraTelemetry) -> Unit)?) {
-        eyeTelemetryConsumer = consumer
-        activeEyeTurner()?.setTelemetryConsumer(consumer)
-    }
-
-    internal fun setEyeFloatingPreviewEnabled(enabled: Boolean): Boolean {
-        if (!enabled) {
-            hideEyeFloatingPreview()
-            return false
-        }
-        if (!showEyeFloatingPreview()) {
-            ReadBookConfig.eyePageFloatingPreview = false
-            toastOnUi(R.string.eye_page_permission_required)
-            return false
-        }
-        ReadBookConfig.eyePageFloatingPreview = true
-        return true
-    }
-
-    private fun refreshEyePreviewConsumer() {
-        val turner = activeEyeTurner() ?: return
-        val dialogConsumer = eyePreviewDialogConsumer
-        val floating = eyeFloatingPreview
-        if (dialogConsumer == null && floating == null) {
-            turner.setPreviewConsumer(null)
-            return
-        }
-        turner.setPreviewConsumer { bitmap ->
-            dialogConsumer?.invoke(bitmap)
-            floating?.setFrame(bitmap)
-        }
-    }
-
-    private fun showEyeFloatingPreview(): Boolean {
-        if (eyeFloatingPreview != null) {
-            if (activeEyeTurner() == null && ensureEyePreviewTurner() == null) return false
-            refreshEyePreviewConsumer()
-            return true
-        }
-        if (activeEyeTurner() == null && ensureEyePreviewTurner() == null) return false
-        val preview = EyeFloatingPreview(this) {
-            ReadBookConfig.eyePageFloatingPreview = false
-            hideEyeFloatingPreview()
-        }
-        eyeFloatingPreview = preview
-        preview.attach(binding.root)
-        refreshEyePreviewConsumer()
-        return true
-    }
-
-    private fun hideEyeFloatingPreview() {
-        ReadBookConfig.eyePageFloatingPreview = false
-        eyeFloatingPreview?.detach()
-        eyeFloatingPreview = null
-        refreshEyePreviewConsumer()
-        if (eyePageTurner == null && eyePreviewTurner != null && eyePreviewDialogConsumer == null) {
-            stopEyePreviewTurner()
-        }
-    }
-
-    private fun clearEyeObservers() {
-        eyeStatsConsumer = null
-        eyeTelemetryConsumer = null
-        eyeCapabilityListener = null
-        activeEyeTurner()?.setStatsConsumer(null)
-        activeEyeTurner()?.setTelemetryConsumer(null)
-        activeEyeTurner()?.setCapabilityListener(null)
-    }
-
-    internal fun onEyeImageDialogDismissed(dialog: EyeImageProcessingDialog) {
-        if (eyeImageDialog !== dialog) return
-        eyeImageDialogVisible = false
-        eyeImageDialog = null
-        eyePreviewDialogConsumer = null
-        clearEyeObservers()
-        if (eyePageTurner == null && !ReadBookConfig.eyePageFloatingPreview) {
-            stopEyePreviewTurner()
-        } else {
-            refreshEyePreviewConsumer()
-        }
-        eyePageTurner?.resetGesture()
-    }
-
-    private fun onEyeCameraStopped() {
-        hideEyeFloatingPreview()
-        if (!eyeImageDialogVisible) return
-        eyeImageDialogVisible = false
-        val dialog = eyeImageDialog
-        eyeImageDialog = null
-        eyePreviewDialogConsumer = null
-        clearEyeObservers()
-        dialog?.dismissAllowingStateLoss()
-    }
-
     private fun showEyeGazePointSettings() {
         fun dp(value: Int) = value.dpToPx()
 
@@ -2093,31 +1892,6 @@ class ReadBookActivity : BaseReadBookActivity(),
         colorRow.addView(colorPreview)
         colorRow.addView(colorLabel)
         content.addView(colorRow, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
-        val floatingSwitch = SwitchCompat(this)
-        floatingSwitch.isChecked = ReadBookConfig.eyePageFloatingPreview
-        var syncingFloating = false
-        floatingSwitch.setOnCheckedChangeListener { _, checked ->
-            if (syncingFloating) return@setOnCheckedChangeListener
-            val result = setEyeFloatingPreviewEnabled(checked)
-            if (result != checked) {
-                syncingFloating = true
-                floatingSwitch.isChecked = result
-                syncingFloating = false
-            }
-        }
-        val floatingRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(52)
-            addView(TextView(this@ReadBookActivity).apply {
-                text = getString(R.string.eye_page_image_floating_preview)
-                setTextColor(getPrimaryTextColor(ColorUtils.isColorLight(bottomBackground)))
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(floatingSwitch)
-        }
-        content.addView(floatingRow, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         updateEyeGazePointColorPreview()
@@ -2221,7 +1995,6 @@ class ReadBookActivity : BaseReadBookActivity(),
         } else {
             eyePageTurner?.stop()
             eyePageTurner = null
-            hideEyeFloatingPreview()
         }
         upScreenTimeOut()
     }
@@ -2239,12 +2012,10 @@ class ReadBookActivity : BaseReadBookActivity(),
             return
         }
         if (eyePageTurner == null) {
-            stopEyePreviewTurner()
             eyePageTurner = EyePageTurner(this, binding.root, binding.readerContent,
                 readingBlockReason = {
                     when {
                         !readerResumed -> "not_resumed"
-                        eyeImageDialogVisible -> "eye_image_dialog_visible"
                         !window.decorView.hasWindowFocus() -> "window_unfocused"
                         menuLayoutIsVisible -> "menu_visible"
                         binding.readAiPanel.isVisible -> "ai_panel_visible"
@@ -2261,7 +2032,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                         else -> null
                     }
                 },
-                canCalibrate = { readerResumed && window.decorView.hasWindowFocus() && !menuLayoutIsVisible && !eyeImageDialogVisible },
+                canCalibrate = { readerResumed && window.decorView.hasWindowFocus() && !menuLayoutIsVisible },
                 onReadyChanged = { ready ->
                     binding.readView.curPage.setEyePageHint(ready)
                     binding.readView.invalidate()
@@ -2276,14 +2047,10 @@ class ReadBookActivity : BaseReadBookActivity(),
                     setEyePageTurnEnabled(false)
                     toastOnUi(getString(R.string.eye_page_error, error.localizedMessage ?: error.javaClass.simpleName))
                 },
-                onCancel = { setEyePageTurnEnabled(false) },
-                onCameraStopped = { onEyeCameraStopped() })
-            eyePageTurner?.let { bindEyeConsumers(it) }
+                onCancel = { setEyePageTurnEnabled(false) })
         }
         eyePageTurner?.setGazePointEnabled(ReadBookConfig.eyePageGazePointEnabled)
-        eyePageTurner?.setImageAdjustment(EyeImageAdjustment.fromConfig())
         eyePageTurner?.start()
-        if (ReadBookConfig.eyePageFloatingPreview) showEyeFloatingPreview()
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -2879,6 +2646,64 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
     }
 
+    // ------------------------------------------------------------------
+    // 朗读位置事件：红字投影签名与诊断日志节流
+    // ------------------------------------------------------------------
+
+    /** 上一次已失效绘制缓存时的红字投影签名。 */
+    private var aloudHighlightSignature: String? = null
+
+    /** 跟随写落库的节流时间戳。 */
+    private var lastAloudFollowSaveAt = 0L
+
+    /**
+     * 红字投影签名 = TextLine.isReadAloud 的全部输入：
+     * 播放态 + 位置所属章 + 位置所属段落 + 显示章。
+     * 签名相同则每一行的红字判定结果必然相同，绘制缓存无需失效。
+     * 位置所属章从显示章及其前后章里找，保证章节交界处上一章末页的可见红字同样生效。
+     */
+    private fun aloudProjectionSignature(position: ReadAloudPosition): String {
+        val playing = BaseReadAloudService.isPlay()
+        val chapter = sequenceOf(
+            ReadBook.curTextChapter,
+            ReadBook.prevTextChapter,
+            ReadBook.nextTextChapter,
+        ).filterNotNull().firstOrNull { it.chapter.index == position.chapterIndex }
+        val paragraph = if (playing && chapter != null) {
+            chapter.getParagraphNum(position.chapterPosition + 1, false)
+        } else {
+            0
+        }
+        return "$playing|${position.chapterIndex}|$paragraph|${ReadBook.durChapterIndex}"
+    }
+
+    private fun invalidateAloudHighlightIfProjectionChanged(position: ReadAloudPosition) {
+        val signature = aloudProjectionSignature(position)
+        if (signature == aloudHighlightSignature) return
+        aloudHighlightSignature = signature
+        binding.readView.invalidateReadAloudHighlight()
+    }
+
+    private val aloudPositionLogAt = HashMap<String, Long>()
+
+    /** 上次记录的状态签名，避免同一状态重复刷屏 */
+    private var lastLoggedAloudState: String? = null
+
+    /** 位置事件诊断日志节流：同一 key 在 [intervalMs] 内只打一条。 */
+    private fun logAloudPositionEvent(
+        key: String,
+        message: String,
+        // 朗读位置大约每秒推进一次，1 秒窗口等于没节流；放宽到 10 秒，
+        // 跨页/不跟随这类关键变化仍会在窗口后立刻记录。
+        intervalMs: Long = 10_000L,
+    ) {
+        val now = SystemClock.elapsedRealtime()
+        val last = aloudPositionLogAt[key]
+        if (last != null && now - last < intervalMs) return
+        aloudPositionLogAt[key] = now
+        AppLog.putDebug(message, module = LogModule.READ_ALOUD)
+    }
+
     /**
      * 跟随规则（纯判定，无存储）：显示页 == 朗读出发页时才跟随。
      * - 正常跟随：显示在出发页 → 写显示进度、跨页时翻页。
@@ -3408,6 +3233,20 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     override fun clickImg(click: String, src: String) {
         BookImgClick.clickImg(this, lifecycleScope, click, src, ReadBook.curTextChapter?.chapter)
+    }
+
+    /**
+     * 阅读页红字角色标注点击：正式角色直接进编辑，临时角色进本书角色管理页。
+     */
+    override fun onRoleAnnotationClick(annotation: RoleAnnotation) {
+        io.legado.app.constant.AppLog.put(
+            "角色标注点击：${annotation.name} characterId=${annotation.characterId} castRoleId=${annotation.castRoleId}"
+        )
+        if (annotation.characterId > 0L) {
+            AiRoleEditDialog.show(supportFragmentManager, annotation.characterId)
+        } else {
+            AiMultiVoiceDialog.show(supportFragmentManager, openRoles = true)
+        }
     }
 
     /**
@@ -3961,12 +3800,10 @@ class ReadBookActivity : BaseReadBookActivity(),
                             withContext(Main) {
                                 showAiChapterPurifyProgress(progress)
                                 if (
-                                    progress is AiChapterPurifyProgress.ChapterRulesStored &&
+                                    progress is AiChapterPurifyProgress.ChapterPurified &&
                                     progress.chapterIndex == chapterIndex &&
-                                    progress.addedRules > 0 &&
                                     ReadBook.book?.bookUrl == book.bookUrl &&
                                     ReadBook.durChapterIndex == chapterIndex &&
-                                    book.getUseReplaceRule() &&
                                     book.getAiChapterPurifyEnabled()
                                 ) {
                                     viewModel.replaceRuleChanged()
@@ -4081,6 +3918,12 @@ class ReadBookActivity : BaseReadBookActivity(),
                 progress.candidateRules
             )
 
+            is AiChapterPurifyProgress.ChapterPurified -> getString(
+                R.string.ai_chapter_purify_chapter_purified,
+                progress.chapterIndex + 1,
+                progress.chars
+            )
+
             is AiChapterPurifyProgress.ReplacementApplied -> getString(
                 R.string.ai_chapter_purify_replacement_applied,
                 progress.addedRules
@@ -4168,9 +4011,6 @@ class ReadBookActivity : BaseReadBookActivity(),
     override fun onDestroy() {
         eyePageTurner?.stop()
         eyePageTurner = null
-        stopEyePreviewTurner()
-        eyeFloatingPreview?.detach()
-        eyeFloatingPreview = null
         cancelAiChapterPurify()
         super.onDestroy()
         if (activeActivityRef?.get() === this) {
@@ -4239,10 +4079,16 @@ class ReadBookActivity : BaseReadBookActivity(),
             recreate()
         }
         observeEvent<Int>(EventBus.ALOUD_STATE) {
-            AppLog.putDebug(
-                "[朗读] 状态事件:$it isRun:${BaseReadAloudService.isRun} pause:${BaseReadAloudService.pause}",
-                module = LogModule.READ_ALOUD
-            )
+            // 同一状态组合重复下发时不重复记录（暂停/播放切换会有多帧回调）
+            val signature = it.toString() + "|" + BaseReadAloudService.isRun +
+                "|" + BaseReadAloudService.pause
+            if (signature != lastLoggedAloudState) {
+                lastLoggedAloudState = signature
+                AppLog.putDebug(
+                    "[朗读] 状态事件:" + signature,
+                    module = LogModule.READ_ALOUD
+                )
+            }
             updateReadAloudPageFloating()
             if (it == Status.STOP) {
                 hideReadAloudPagePanel()
@@ -4281,88 +4127,113 @@ class ReadBookActivity : BaseReadBookActivity(),
             // 纯判定（显示页==朗读出发页），无任何存储的跟随/脱钩状态；
             // 显示与朗读的脱节是派生事实（isViewBehindAloud），悬浮窗随之现算。
             lifecycleScope.launch(Main) {
-                if (update.syncView) {
-                    // 用户显式传送（拖动朗读进度条）：等同再点一次“回原进度”，
-                    // 不走跟随规则判定，直接复用原语B对齐；
-                    // 回退方向（跟随规则永不做）与暂停态同样生效。
-                    // 先失效当前页绘制缓存，同页对齐时 upContent 的重绘才会重录红字
-                    binding.readView.invalidateReadAloudHighlight()
-                    AppLog.putDebug(
-                        "[朗读] 显式传送对齐 ch:${position.chapterIndex} pos:${position.chapterPosition} " +
-                            "显示章:${ReadBook.durChapterIndex} 显示pos:${ReadBook.durChapterPos}",
-                        module = LogModule.READ_ALOUD
-                    )
-                    backToAloudProgress()
+                // 面板刷新是本观察者的统一收尾：未播放/跨章/翻页动画中/不跟随这些
+                // 早退分支同样要刷新，否则脱节提示与播放面板会停在上一状态。
+                // 统一由 finally 保证，不再依赖各分支各自记得调用。
+                try {
+                    if (update.syncView) {
+                        // 用户显式传送（拖动朗读进度条）：等同再点一次“回原进度”，
+                        // 不走跟随规则判定，直接复用原语B对齐；
+                        // 回退方向（跟随规则永不做）与暂停态同样生效。
+                        // 先失效当前页绘制缓存，同页对齐时 upContent 的重绘才会重录红字
+                        binding.readView.invalidateReadAloudHighlight()
+                        AppLog.putDebug(
+                            "[朗读] 显式传送对齐 ch:${position.chapterIndex} pos:${position.chapterPosition} " +
+                                "显示章:${ReadBook.durChapterIndex} 显示pos:${ReadBook.durChapterPos}",
+                            module = LogModule.READ_ALOUD
+                        )
+                        backToAloudProgress()
+                        return@launch
+                    }
+                    if (!BaseReadAloudService.isPlay()) {
+                        logAloudPositionEvent(
+                            key = "未播放",
+                            message = "[朗读] 位置事件忽略(未播放) ch:${position.chapterIndex} " +
+                                "pos:${position.chapterPosition}",
+                        )
+                        return@launch
+                    }
+                    // 先失效绘制缓存，同页推进时重绘才会重录红字。
+                    // 红字是段级投影（TextLine.isReadAloud 按段落判定），位置却按字符推进
+                    // （约每 200ms 一次）；若每条事件都失效，滚动模式的三页绘制缓存每秒
+                    // 会重建数次。故按投影签名去重，只有投影结果可能变化时才失效。
+                    invalidateAloudHighlightIfProjectionChanged(position)
+                    if (ReadBook.curTextChapter?.chapter?.index != position.chapterIndex) {
+                        logAloudPositionEvent(
+                            key = "跨章",
+                            message = "[朗读] 位置事件忽略(跨章 显示章:${ReadBook.durChapterIndex} " +
+                                "朗读章:${position.chapterIndex})",
+                        )
+                        return@launch
+                    }
+                    // 翻页动画期间不得跟随写。
+                    // PageDelegate.onAnimStop() 才真正推进页面，动画期间 curPage 仍是旧页，
+                    // 跟随判定会误判为「显示页 == 朗读出发页」从而中途改 durChapterPos
+                    // 并重渲染，动画结束后 fillPage() 再推进一次 → 页面回跳/多跳。
+                    // 红字投影已由上面的投影签名按段失效，不受影响。
+                    //
+                    // 判据必须区分「真动画」与「滚动跟手」：
+                    // ScrollPageDelegate 的拖动 (onTouch) 只置 isRunning 不置 isStarted，
+                    // 而 isStarted 仅由基类 startScroll()/fling() 置位（二者同时置 isRunning）。
+                    // 若只用 isRunning，滚动模式（听书主用模式）下用户一拖动就会整段丢弃
+                    // 位置事件；又因 stopScroll() 的 isRunning=false 在 post{} 内延迟执行，
+                    // 松手后还会多丢一帧。丢弃期间引擎侧已前移 previousPosition，导致
+                    // 跟随判定滞后累积。故滚动模式只在真正有滚动动画时才丢弃。
+                    val delegate = binding.readView.pageDelegate
+                    val inPageAnim = delegate != null && delegate.isRunning &&
+                        (delegate !is ScrollPageDelegate || delegate.isStarted)
+                    if (inPageAnim) {
+                        logAloudPositionEvent(
+                            key = "翻页动画中",
+                            message = "[朗读] 位置事件忽略(翻页动画中) pos:${position.chapterPosition}",
+                        )
+                        return@launch
+                    }
+                    if (shouldFollowAloudAdvance(
+                            update.previousPosition,
+                            position,
+                            update.switchConfirmed
+                        )
+                    ) {
+                        val displayPage = currentDisplayPageIndex()
+                        val aloudPage = ReadBook.curTextChapter
+                            ?.getPageIndexByCharIndex(position.chapterPosition)
+                        ReadBook.durChapterPos = position.chapterPosition
+                        // 跟随写后落库（异步），避免进程被杀丢失听书进度。
+                        // 不传 pageChanged=true：那会跳过书源 SAVE_READ 回调，
+                        // 而跟随写是持续行为，不能长期跳过。
+                        // 位置按字符推进，逐条落库等于每秒写数次库，故按换页或秒级间隔落库。
+                        val now = SystemClock.elapsedRealtime()
+                        if (aloudPage == null || aloudPage != displayPage ||
+                            now - lastAloudFollowSaveAt >= 1000L
+                        ) {
+                            lastAloudFollowSaveAt = now
+                            ReadBook.saveRead()
+                        }
+                        // 显示页未变时整页布局结果完全相同，无需重排：
+                        // 红字已由投影签名在段级变化时失效重绘。
+                        // 只有本次位置落到别的页（该翻页了）才重排。
+                        // 滚动模式下 resetPageOffset=true 会清零滚动偏移，
+                        // 导致每次朗读位置事件都把用户拽回页首，故恒传 false。
+                        if (aloudPage == null || aloudPage != displayPage) {
+                            upContent(resetPageOffset = false)
+                        }
+                        logAloudPositionEvent(
+                            key = "跟随写显示",
+                            message = "[朗读] 跟随写显示 pos:${position.chapterPosition}",
+                        )
+                    } else {
+                        // 不跟随是常态（用户把显示翻到别处），按秒级节流；
+                        // 逐条打印会让日志被这条淹没。
+                        logAloudPositionEvent(
+                            key = "不跟随",
+                            message = "[朗读] 不跟随 显示页与朗读出发页不同 " +
+                                "显示pos:${ReadBook.durChapterPos} 朗读pos:${position.chapterPosition}",
+                        )
+                    }
+                } finally {
                     updateReadAloudPanels()
-                    return@launch
                 }
-                if (!BaseReadAloudService.isPlay()) {
-                    AppLog.putDebug(
-                        "[朗读] 位置事件忽略(未播放) ch:${position.chapterIndex} pos:${position.chapterPosition}",
-                        module = LogModule.READ_ALOUD
-                    )
-                    return@launch
-                }
-                // 先失效当前页绘制缓存，同页推进时 upContent 的重绘才会重录红字
-                binding.readView.invalidateReadAloudHighlight()
-                if (ReadBook.curTextChapter?.chapter?.index != position.chapterIndex) {
-                    AppLog.putDebug(
-                        "[朗读] 位置事件忽略(跨章 显示章:${ReadBook.durChapterIndex} 朗读章:${position.chapterIndex})",
-                        module = LogModule.READ_ALOUD
-                    )
-                    return@launch
-                }
-                // 翻页动画期间不得跟随写。
-                // PageDelegate.onAnimStop() 才真正推进页面，动画期间 curPage 仍是旧页，
-                // 跟随判定会误判为「显示页 == 朗读出发页」从而中途改 durChapterPos
-                // 并重渲染，动画结束后 fillPage() 再推进一次 → 页面回跳/多跳。
-                // 红字投影已由上面的 invalidateReadAloudHighlight 失效缓存，不受影响。
-                //
-                // 判据必须区分「真动画」与「滚动跟手」：
-                // ScrollPageDelegate 的拖动 (onTouch) 只置 isRunning 不置 isStarted，
-                // 而 isStarted 仅由基类 startScroll()/fling() 置位（二者同时置 isRunning）。
-                // 若只用 isRunning，滚动模式（听书主用模式）下用户一拖动就会整段丢弃
-                // 位置事件；又因 stopScroll() 的 isRunning=false 在 post{} 内延迟执行，
-                // 松手后还会多丢一帧。丢弃期间引擎侧已前移 previousPosition，导致
-                // 跟随判定滞后累积。故滚动模式只在真正有滚动动画时才丢弃。
-                val delegate = binding.readView.pageDelegate
-                val inPageAnim = delegate != null && delegate.isRunning &&
-                    (delegate !is ScrollPageDelegate || delegate.isStarted)
-                if (inPageAnim) {
-                    AppLog.putDebug(
-                        "[朗读] 位置事件忽略(翻页动画中) pos:${position.chapterPosition}",
-                        module = LogModule.READ_ALOUD
-                    )
-                    // 面板刷新是本函数的统一收尾，早退也必须执行，否则丢弃期间面板状态停更。
-                    updateReadAloudPanels()
-                    return@launch
-                }
-                if (shouldFollowAloudAdvance(
-                        update.previousPosition,
-                        position,
-                        update.switchConfirmed
-                    )
-                ) {
-                    AppLog.putDebug(
-                        "[朗读] 跟随写显示 pos:${position.chapterPosition}",
-                        module = LogModule.READ_ALOUD
-                    )
-                    ReadBook.durChapterPos = position.chapterPosition
-                    // 跟随写后立即落库（异步），避免进程被杀丢失听书进度。
-                    // 不传 pageChanged=true：那会跳过书源 SAVE_READ 回调，
-                    // 而跟随写是持续行为，不能长期跳过。
-                    ReadBook.saveRead()
-                    // 滚动模式下 resetPageOffset=true 会清零滚动偏移，
-                    // 导致每次朗读位置事件都把用户拽回页首
-                    upContent(resetPageOffset = false)
-                } else {
-                    AppLog.putDebug(
-                        "[朗读] 不跟随 显示页与朗读出发页不同 显示pos:${ReadBook.durChapterPos} " +
-                            "朗读pos:${position.chapterPosition}",
-                        module = LogModule.READ_ALOUD
-                    )
-                }
-                updateReadAloudPanels()
             }
         }
         observeEvent<Boolean>(PreferKey.keepLight) {
