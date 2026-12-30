@@ -202,6 +202,11 @@ android {
     }
     packaging {
         resources.excludes.add('META-INF/*')
+        // 内建 mihomo 内核以 libmihomo.so 形式随包，必须在安装时解压到 nativeLibraryDir，
+        // 否则 Android 10+ 不允许执行（app 私有目录禁止 execve）
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 
     sourceSets {

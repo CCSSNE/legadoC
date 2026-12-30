@@ -26,11 +26,13 @@ import io.legado.app.help.http.BackstageWebView
 import io.legado.app.help.http.CookieManager
 import io.legado.app.help.http.CookieManager.mergeCookies
 import io.legado.app.help.http.CookieStore
+import io.legado.app.help.http.ProxyPolicy
 import io.legado.app.help.http.RequestMethod
 import io.legado.app.help.http.StrResponse
 import io.legado.app.help.http.addHeaders
 import io.legado.app.help.http.get
 import io.legado.app.help.http.getProxyClient
+import io.legado.app.help.http.getSourceClient
 import io.legado.app.help.http.newCallResponse
 import io.legado.app.help.http.newCallStrResponse
 import io.legado.app.help.http.postForm
@@ -474,7 +476,9 @@ class AnalyzeUrl(
                             javaScript = webJs ?: jsStr,
                             sourceRegex = sourceRegex,
                             headerMap = headerMap,
-                            delayTime = webViewDelayTime
+                            delayTime = webViewDelayTime,
+                            forceProxy = ProxyPolicy.enabled() &&
+                                ProxyPolicy.sourceNeedsProxy(source as? io.legado.app.data.entities.BookSource)
                         ).getStrResponse()
                     }
 
@@ -484,7 +488,9 @@ class AnalyzeUrl(
                         javaScript = webJs ?: jsStr,
                         sourceRegex = sourceRegex,
                         headerMap = headerMap,
-                        delayTime = webViewDelayTime
+                        delayTime = webViewDelayTime,
+                        forceProxy = ProxyPolicy.enabled() &&
+                            ProxyPolicy.sourceNeedsProxy(source as? io.legado.app.data.entities.BookSource)
                     ).getStrResponse()
                 }
             } else {
@@ -608,7 +614,7 @@ class AnalyzeUrl(
         StrResponse(getErrResponse(e), e.stackTraceStr)
 
     private fun getClient(): OkHttpClient {
-        val client = getProxyClient(proxy)
+        val client = getSourceClient(proxy, source)
         if (readTimeout == null && callTimeout == null && dnsIp == null) {
             return client
         }
@@ -693,7 +699,7 @@ class AnalyzeUrl(
      * 上传文件
      */
     suspend fun upload(fileName: String, file: Any, contentType: String): StrResponse {
-        return getProxyClient(proxy).newCallStrResponse(retry) {
+        return getSourceClient(proxy, source).newCallStrResponse(retry) {
             url(urlNoQuery)
             val bodyMap = GSON.fromJsonObject<HashMap<String, Any>>(body).getOrNull()!!
             bodyMap.forEach { entry ->

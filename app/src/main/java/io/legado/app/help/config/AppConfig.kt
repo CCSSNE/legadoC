@@ -634,15 +634,50 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             if (name.isEmpty() || id.isEmpty()) {
                 null
             } else {
+                val rawBaseUrl = provider.baseUrl.trim()
+                val rawApiKey = provider.apiKey.trim()
+                // 兼容 Magpie 网关导出的 key 文件：
+                // 格式为 name=external / id=... / key=... / endpoint=https://.../v1 / created=...
+                // 用户整份粘贴到 API Key/Base URL 时，取出真正字段，避免多行值导致 401/无法连接。
+                val endpointInBase = extractKeyFileField(rawBaseUrl, "endpoint")
+                val endpointInKey = extractKeyFileField(rawApiKey, "endpoint")
+                val keyInApiKey = extractKeyFileField(rawApiKey, "key") ?: rawApiKey
+                val baseUrl = when {
+                    endpointInBase != null -> endpointInBase
+                    isLoopbackUrl(rawBaseUrl) && endpointInKey != null -> endpointInKey
+                    endpointInKey != null && rawBaseUrl.isBlank() -> endpointInKey
+                    else -> rawBaseUrl
+                }
                 provider.copy(
                     id = id,
                     name = name,
-                    baseUrl = provider.baseUrl.trim(),
-                    apiKey = provider.apiKey.trim(),
+                    baseUrl = baseUrl,
+                    apiKey = keyInApiKey,
                     headers = provider.headers?.trim().orEmpty()
                 )
             }
         }.distinctBy { it.id }
+    }
+
+    /** 从 Magpie key 文件整段文本里取指定字段。 */
+    private fun extractKeyFileField(raw: String, field: String): String? {
+        if (raw.isBlank()) return null
+        val prefix = "$field="
+        return raw.lineSequence()
+            .map { it.trim() }
+            .firstOrNull { it.startsWith(prefix, ignoreCase = true) }
+            ?.substringAfter("=")
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+    }
+
+    private fun isLoopbackUrl(raw: String): Boolean {
+        return runCatching {
+            val host = java.net.URI(
+                if (raw.contains("://")) raw else "http://$raw"
+            ).host?.lowercase().orEmpty()
+            host == "127.0.0.1" || host == "localhost" || host == "0.0.0.0"
+        }.getOrDefault(false)
     }
 
     private fun normalizeAiModels(
@@ -1386,6 +1421,33 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             appCtx.putPrefBoolean(PreferKey.enableReadRecord, value)
         }
 
+    /**
+     * 不记录阅读记录/阅读时长的书（bookUrl 集合，换行分隔）。
+     * 由书籍详情页逐本关闭；视频书一律不记录，不体现在此集合里。
+     */
+    var readRecordExcludeBooks: Set<String>
+        get() = appCtx.getPrefString(PreferKey.readRecordExcludeBooks)
+            ?.splitToSequence('\n')
+            ?.filter { it.isNotBlank() }
+            ?.toSet()
+            ?: emptySet()
+        set(value) {
+            appCtx.putPrefString(PreferKey.readRecordExcludeBooks, value.joinToString("\n"))
+        }
+
+    fun isReadRecordExcluded(bookUrl: String?): Boolean {
+        return !bookUrl.isNullOrBlank() && bookUrl in readRecordExcludeBooks
+    }
+
+    fun setReadRecordExcluded(bookUrl: String?, excluded: Boolean) {
+        if (bookUrl.isNullOrBlank()) return
+        val current = readRecordExcludeBooks
+        val next = if (excluded) current + bookUrl else current - bookUrl
+        if (next != current) {
+            readRecordExcludeBooks = next
+        }
+    }
+
     val autoChangeSource: Boolean
         get() = appCtx.getPrefBoolean(PreferKey.autoChangeSource, true)
 
@@ -1600,6 +1662,132 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
     val readAloudPanelOnPageFooter
         get() = appCtx.getPrefBoolean(PreferKey.readAloudPanelOnPageFooter, true)
 
+    // ---- AI 朗读音效与背景音乐 ----
+
+    /** 朗读时播放背景音乐；默认关闭，由用户在朗读设置里开启并选曲。 */
+    var aloudBgmEnabled: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.aloudBgmEnabled, false)
+        set(value) = appCtx.putPrefBoolean(PreferKey.aloudBgmEnabled, value)
+
+    /** 背景音乐音量百分比（0..100），实际再乘曲目自身音量。 */
+    var aloudBgmVolume: Int
+        get() = appCtx.getPrefInt(PreferKey.aloudBgmVolume, 45).coerceIn(0, 100)
+        set(value) = appCtx.putPrefInt(PreferKey.aloudBgmVolume, value.coerceIn(0, 100))
+
+    /**
+     * 单首配乐最少播放时长（毫秒）：没播够这么久不切下一首，
+     * 避免 AI 分段编排过密或曲目太短导致配乐一直在换。
+     */
+    var aloudBgmMinSegmentMs: Int
+        get() = appCtx.getPrefInt(PreferKey.aloudBgmMinSegmentMs, 60000).coerceIn(0, 600000)
+        set(value) = appCtx.putPrefInt(PreferKey.aloudBgmMinSegmentMs, value.coerceIn(0, 600000))
+
+    /**
+     * 网络代理开关与地址。
+     *
+     * 开启后，书源、更新检查、AI 请求等所有走 OkHttp 的流量都从代理发出；
+     * 地址格式：http://127.0.0.1:7890、socks5://127.0.0.1:1080，
+     * 需要认证时写成 http://user@pass@host:port（沿用 getProxyClient 的解析规则）。
+     */
+    var proxyEnabled: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.proxyEnabled, false)
+        set(value) = appCtx.putPrefBoolean(PreferKey.proxyEnabled, value)
+
+    var proxyUrl: String
+        get() = appCtx.getPrefString(PreferKey.proxyUrl).orEmpty().trim()
+        set(value) = appCtx.putPrefString(PreferKey.proxyUrl, value.trim())
+
+    /**
+     * 代理白名单：一行一条，默认（空）表示**所有请求都直连**。
+     * 支持域名（example.com 含子域）或 URL 前缀（https://a.com/path）。
+     */
+    /** 内建 mihomo 内核开关：开启后由 App 自己拉起内核，代理地址指向 127.0.0.1:7890 */
+    var mihomoEnabled: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.mihomoEnabled, false)
+        set(value) = appCtx.putPrefBoolean(PreferKey.mihomoEnabled, value)
+
+    /** 内建内核使用的订阅地址 */
+    var mihomoSubscription: String
+        get() = appCtx.getPrefString(PreferKey.mihomoSubscription).orEmpty().trim()
+        set(value) = appCtx.putPrefString(PreferKey.mihomoSubscription, value.trim())
+
+    var proxyWhitelist: String
+        get() = appCtx.getPrefString(PreferKey.proxyWhitelist).orEmpty()
+        set(value) = appCtx.putPrefString(PreferKey.proxyWhitelist, value)
+
+    /**
+     * 音效替换档位：关闭 / 普通音效 / 全部音效。
+     * 替代原先的单开关，按 Z 阅读的三档语义区分「只跑普通规则」与「普通+衔接规则」。
+     */
+    /**
+     * 音效偏移字数：正值让音效延后这么多字触发（避免句子刚起就炸响），负值为提前。
+     * 与 Z 阅读的「音效偏移字数」同义。
+     */
+    var aloudSoundCueOffsetChars: Int
+        get() = appCtx.getPrefInt(PreferKey.aloudSoundCueOffsetChars, 0).coerceIn(-200, 200)
+        set(value) = appCtx.putPrefInt(PreferKey.aloudSoundCueOffsetChars, value.coerceIn(-200, 200))
+
+    var aloudSoundRuleMode: String
+        get() = appCtx.getPrefString(PreferKey.aloudSoundRuleMode).orEmpty()
+            .ifBlank { io.legado.app.help.sound.SoundRuleMode.OFF.key }
+        set(value) = appCtx.putPrefString(PreferKey.aloudSoundRuleMode, value)
+
+    /** 朗读时按规则触发音效；默认关闭（由 [aloudSoundRuleMode] 决定档位）。 */
+    /** 音效总音量百分比（0..100），实际再乘规则自身音量。 */
+    var aloudSoundEffectVolume: Int
+        get() = appCtx.getPrefInt(PreferKey.aloudSoundEffectVolume, 100).coerceIn(0, 100)
+        set(value) = appCtx.putPrefInt(PreferKey.aloudSoundEffectVolume, value.coerceIn(0, 100))
+
+    /**
+     * 朗读时用 AI 匹配音效与配乐：按章分析文本，决定第几段第几个字放哪个音效。
+     * 关闭后只走本书手动规则的关键词匹配。
+     */
+    var aloudSoundAiMatch: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.aloudSoundAiMatch, true)
+        set(value) = appCtx.putPrefBoolean(PreferKey.aloudSoundAiMatch, value)
+
+    /**
+     * AI 音效与配乐的单批分析字数：决定一次请求塞多少正文。
+     * 同时影响 BGM 选曲与音效匹配的分析批次，默认 480 字。
+     */
+    var aloudSoundAnalysisChars: Int
+        get() = appCtx.getPrefInt(PreferKey.aloudSoundAnalysisChars, 480).coerceIn(120, 2000)
+        set(value) = appCtx.putPrefInt(PreferKey.aloudSoundAnalysisChars, value.coerceIn(120, 2000))
+
+    /**
+     * 思考模式：推理型模型（DeepSeek-R1、QwQ、Xing4.0 等）会先思考再回答，慢且费 token。
+     * 默认关闭（直接出结果），BGM 选曲与音效分析同时生效。
+     */
+    var aloudSoundThinking: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.aloudSoundThinking, false)
+        set(value) = appCtx.putPrefBoolean(PreferKey.aloudSoundThinking, value)
+
+    /**
+     * 音效与音乐的存储根目录。留空表示用公共下载目录 Download/yuedu/aloudSound，
+     * 这样重装应用不会丢已下载的素材。
+     */
+    var aloudSoundRootDir: String
+        get() = appCtx.getPrefString(PreferKey.aloudSoundRootDir).orEmpty().trim()
+        set(value) = appCtx.putPrefString(PreferKey.aloudSoundRootDir, value.trim())
+
+    /**
+     * 用户通过系统文件夹选择器选定的目录（SAF tree uri）。
+     * 优先按它解析出的真实路径读写；解析不出来时回退到其他候选目录。
+     */
+    var aloudSoundTreeUri: String
+        get() = appCtx.getPrefString(PreferKey.aloudSoundTreeUri).orEmpty().trim()
+        set(value) = appCtx.putPrefString(PreferKey.aloudSoundTreeUri, value.trim())
+
+    /** 背景音乐单独选的目录（SAF tree uri）；音效与音乐可以放在完全不同的位置。 */
+    var aloudBgmTreeUri: String
+        get() = appCtx.getPrefString(PreferKey.aloudBgmTreeUri).orEmpty().trim()
+        set(value) = appCtx.putPrefString(PreferKey.aloudBgmTreeUri, value.trim())
+
+    /** 音乐目录解析出的真实路径，仅用于显示与兜底。 */
+    var aloudBgmDirPath: String
+        get() = appCtx.getPrefString(PreferKey.aloudBgmDirPath).orEmpty().trim()
+        set(value) = appCtx.putPrefString(PreferKey.aloudBgmDirPath, value.trim())
+
     val replaceEnableDefault get() = appCtx.getPrefBoolean(PreferKey.replaceEnableDefault, true)
 
     val webDavDir get() = appCtx.getPrefString(PreferKey.webDavDir, "legado")
@@ -1774,6 +1962,11 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         set(value) {
             appCtx.putPrefBoolean(PreferKey.ttsCacheKeyVoice, value)
         }
+
+    /** 书源请求遇到人机验证时是否禁止弹出验证码/内置浏览器（直接失败）。 */
+    var preventSourceVerification: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.preventSourceVerification, false)
+        set(value) = appCtx.putPrefBoolean(PreferKey.preventSourceVerification, value)
 
     /** 缓存包备份是否包含 TTS 缓存。默认不包含：wav 体积大且可由文本+引擎重新合成。 */
     var ttsCacheIncludeInPackage: Boolean

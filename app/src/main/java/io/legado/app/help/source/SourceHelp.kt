@@ -143,6 +143,9 @@ object SourceHelp {
             appCtx.toastOnUi("${it.bookSourceName}是18+网址,禁止导入.")
         }
         bookSourcesGroup[false]?.let {
+            it.forEach { source ->
+                io.legado.app.help.http.ProxyPolicy.applyImportedProxy(source)
+            }
             appDb.bookSourceDao.insert(*it.toTypedArray())
         }
         Coroutine.async {

@@ -103,7 +103,9 @@ object BookSourceWebController {
 
     private fun getBookSource(parameters: Map<String, List<String>>): BookSource? {
         val source = getSource(parameters)
-        return source as? BookSource
+        return (source as? BookSource)?.also {
+            io.legado.app.help.http.ProxyPolicy.fillExportProxy(it)
+        }
     }
 
     private fun BaseSource.loginCheckJs(): String? {

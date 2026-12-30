@@ -131,6 +131,8 @@ class BookSourceViewModel(application: Application) : BaseViewModel(application)
             val path = "${context.filesDir}/shareBookSource.json"
             FileUtils.delete(path)
             val file = FileUtils.createFileWithReplace(path)
+            // 代理开关不在书源表里，按全局白名单回填后再导出
+            sources.forEach { io.legado.app.help.http.ProxyPolicy.fillExportProxy(it) }
             file.outputStream().buffered().use {
                 GSON.writeToOutputStream(it, sources)
             }

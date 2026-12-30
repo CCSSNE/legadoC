@@ -10,6 +10,47 @@
         app:entryValues="@array/language_value" />
 
     <io.legado.app.lib.prefs.PreferenceCategory
+        android:title="@string/mihomo_category">
+
+        <io.legado.app.lib.prefs.SwitchPreference
+            android:defaultValue="false"
+            android:key="mihomoEnabled"
+            android:summary="@string/mihomo_enabled_summary"
+            android:title="@string/mihomo_enabled"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.EditTextPreference
+            android:key="mihomoSubscription"
+            android:summary="@string/mihomo_subscription_summary"
+            android:title="@string/mihomo_subscription"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.EditTextPreference
+            android:key="proxyWhitelist"
+            android:summary="@string/proxy_whitelist_summary"
+            android:title="@string/proxy_whitelist"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.Preference
+            android:key="mihomoApply"
+            android:summary="@string/mihomo_apply_summary"
+            android:title="@string/mihomo_apply"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.Preference
+            android:key="mihomoLog"
+            android:summary="@string/mihomo_log_summary"
+            android:title="@string/mihomo_log"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.Preference
+            android:key="mihomoStop"
+            android:title="@string/mihomo_stop"
+            app:iconSpaceReserved="false" />
+
+    </io.legado.app.lib.prefs.PreferenceCategory>
+
+    <io.legado.app.lib.prefs.PreferenceCategory
         android:title="@string/other_setting"
         app:allowDividerAbove="false"
         app:allowDividerBelow="false"

@@ -86,6 +86,17 @@ class App : Application() {
         AppPlugins.init(this)
         registerActivityLifecycleCallbacks(LifecycleHelp)
         defaultSharedPreferences.registerOnSharedPreferenceChangeListener(AppConfig)
+        // 内建代理内核：上次退出时是开启状态就后台拉起，不阻塞启动
+        if (io.legado.app.help.config.AppConfig.mihomoEnabled) {
+            Thread {
+                runCatching {
+                    val config = io.legado.app.help.proxy.MihomoCore.configFile()
+                    if (config.isFile && config.length() > 0) {
+                        io.legado.app.help.proxy.MihomoCore.start()
+                    }
+                }
+            }.apply { isDaemon = true; name = "mihomo-boot" }.start()
+        }
         Coroutine.async {
             RestoreJournal.recoverIfNeeded("应用启动检测到上次恢复未完成")
             RestoreJournal.markStableIfPending()

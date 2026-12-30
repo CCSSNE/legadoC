@@ -15,6 +15,7 @@ object BookSourceController {
     val sources: ReturnData
         get() {
             val bookSources = appDb.bookSourceDao.all
+            io.legado.app.help.http.ProxyPolicy.fillExportProxy(bookSources)
             val returnData = ReturnData()
             return if (bookSources.isEmpty()) {
                 returnData.setErrorMsg("设备源列表为空")
@@ -29,6 +30,7 @@ object BookSourceController {
             if (TextUtils.isEmpty(bookSource.bookSourceName) || TextUtils.isEmpty(bookSource.bookSourceUrl)) {
                 returnData.setErrorMsg("源名称和URL不能为空")
             } else {
+                io.legado.app.help.http.ProxyPolicy.applyImportedProxy(bookSource)
                 appDb.bookSourceDao.insert(bookSource)
                 returnData.setData("")
             }
@@ -49,6 +51,7 @@ object BookSourceController {
             if (bookSource.bookSourceName.isNotBlank()
                 && bookSource.bookSourceUrl.isNotBlank()
             ) {
+                io.legado.app.help.http.ProxyPolicy.applyImportedProxy(bookSource)
                 appDb.bookSourceDao.insert(bookSource)
                 okSources.add(bookSource)
             }

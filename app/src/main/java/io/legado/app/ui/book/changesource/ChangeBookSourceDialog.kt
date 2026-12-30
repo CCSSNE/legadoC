@@ -122,6 +122,8 @@ class ChangeBookSourceDialog() : BaseDialogFragment(R.layout.dialog_book_change_
     override fun onDestroy() {
         super.onDestroy()
         viewModel.searchFinishCallback = null
+        // 关键词校验设置不保存，关闭换源窗口即失效（对齐 Z·阅读）
+        viewModel.keywordCheckConfig = null
     }
 
     private fun showTitle() {
@@ -297,6 +299,20 @@ class ChangeBookSourceDialog() : BaseDialogFragment(R.layout.dialog_book_change_
                 AppConfig.changeSourceLoadWordCount = !item.isChecked
                 item.isChecked = !item.isChecked
                 viewModel.onLoadWordCountChecked(item.isChecked)
+            }
+
+            R.id.menu_keyword_verify -> {
+                // 对齐 Z·阅读：配置换源搜索的关键词过滤条件（不落库，关闭窗口自动失效）。
+                KeywordVerifyDialog.show(
+                    childFragmentManager,
+                    io.legado.app.model.ReadBook.curTextChapter?.title,
+                ) { config ->
+                    viewModel.keywordCheckConfig = config
+                    toastOnUi("已启用关键词校验：${config.chapterKey}，正在重新搜索全部书源")
+                    // 对齐 Z·阅读 q0.t()：清空旧结果并按当前书源分类整轮重搜，
+                    // 不能只 startRefreshList() 刷新已出现的几条。
+                    viewModel.startSearch()
+                }
             }
 
             R.id.menu_start_stop -> viewModel.startOrStopSearch()
