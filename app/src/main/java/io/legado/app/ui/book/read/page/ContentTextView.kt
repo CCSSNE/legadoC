@@ -45,6 +45,7 @@ import io.legado.app.model.localBook.EpubFile
 import io.legado.app.ui.association.OpenUrlConfirmActivity
 import io.legado.app.ui.book.bookmark.BookmarkDialog
 import io.legado.app.ui.book.read.page.delegate.PageDelegate
+import io.legado.app.ui.book.read.page.entities.RoleAnnotation
 import io.legado.app.ui.book.read.page.entities.TextLine
 import io.legado.app.ui.book.read.page.entities.TextPage
 import io.legado.app.ui.book.read.page.entities.TextPos
@@ -1105,6 +1106,22 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
     /**
      * 长按
      */
+    /** 命中阅读页角色红字（坐标与 click 一致）。 */
+    private fun findRoleAnnotationAt(x: Float, y: Float): RoleAnnotation? {
+        if (!visibleRect.contains(x, y)) return null
+        for (relativePos in 0..2) {
+            val relativeOffset = relativeOffset(relativePos)
+            if (relativePos > 0 && !callBack.isScroll) return null
+            if (relativePos > 0 && relativeOffset >= ChapterProvider.visibleHeight) break
+            val textPage = relativePage(relativePos)
+            for (textLine in textPage.lines) {
+                if (!textLine.isVisible(relativeOffset)) continue
+                textLine.findRoleAnnotationAt(x, y, relativeOffset)?.let { return it }
+            }
+        }
+        return null
+    }
+
     fun longPress(
         x: Float,
         y: Float,
@@ -1214,6 +1231,10 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
                 onBookmarkBodyClick(it)
             }
             showBookmarkEditPopup(it, x, y)
+            return true
+        }
+        findRoleAnnotationAt(x, y)?.let {
+            callBack.onRoleAnnotationClick(it)
             return true
         }
         handleEpubNoteClick(x, y)?.let { return it }
@@ -2057,5 +2078,6 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
         fun onLongScreenshotTouchEvent(event: MotionEvent): Boolean
         fun oldClickImg(src: String): Boolean
         fun clickImg(click: String, src: String)
+        fun onRoleAnnotationClick(annotation: RoleAnnotation) {}
     }
 }

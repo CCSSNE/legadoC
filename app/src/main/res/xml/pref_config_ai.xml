@@ -110,6 +110,13 @@
 
         <io.legado.app.lib.prefs.SwitchPreference
             android:defaultValue="true"
+            android:key="aiChapterPurifyDialogueEnabled"
+            android:summary="@string/ai_chapter_purify_dialogue_summary"
+            android:title="@string/ai_chapter_purify_dialogue"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.SwitchPreference
+            android:defaultValue="true"
             android:key="aiChapterPurifyReuseCurrentModel"
             android:summary="@string/ai_chapter_purify_reuse_current_model_summary"
             android:title="@string/ai_chapter_purify_reuse_current_model"

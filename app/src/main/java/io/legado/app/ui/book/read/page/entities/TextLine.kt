@@ -63,6 +63,8 @@ data class TextLine(
     val canvasRecorder = CanvasRecorderFactory.create()
     var searchResultColumnCount = 0
     var bookmarkColumnCount = 0
+    /** 当前行的悬浮角色标注（阅读页红字，点击可编辑）。 */
+    val roleAnnotations = arrayListOf<RoleAnnotation>()
 
     /**
      * 朗读红字是唯一 aloudPosition 的绘制期投影，不是存储状态：
@@ -194,6 +196,10 @@ data class TextLine(
             PaintPool.recycle(underlinePaint)
         }
 
+        if (ReadBookConfig.showRoleAnnotation && roleAnnotations.isNotEmpty()) {
+            drawRoleAnnotations(canvas)
+        }
+
         val underlineMode = ReadBookConfig.underlineMode
         if (underlineMode == 0) return
         if (!isImage && !isHtml && ReadBook.book?.isImage != true) {
@@ -244,6 +250,37 @@ data class TextLine(
                 canvas.drawRect(column.start, 0f, column.end, height, view.selectedPaint)
             }
         }
+    }
+
+    /**
+     * 绘制角色标注：红字放在正文该行上方，位置来自分镜对话段落。
+     */
+    private fun drawRoleAnnotations(canvas: Canvas) {
+        val paint = PaintPool.obtain()
+        paint.set(ChapterProvider.contentPaint)
+        paint.color = 0xFFE53935.toInt()
+        paint.textSize = (ChapterProvider.contentPaint.textSize * 0.56f).coerceAtLeast(8f)
+        paint.isAntiAlias = true
+        val offset = ReadBookConfig.roleAnnotationOffset.dpToPx().toFloat()
+        val baseline = lineBase - lineTop - paint.textSize * 0.95f - offset
+        roleAnnotations.forEach { annotation ->
+            if (annotation.name.isNotBlank()) {
+                canvas.drawText(annotation.name, annotation.labelStart, baseline, paint)
+            }
+        }
+        PaintPool.recycle(paint)
+    }
+
+    /** 命中角色标注（坐标是页面坐标，relativeOffset 为滚动偏移）。 */
+    fun findRoleAnnotationAt(x: Float, y: Float, relativeOffset: Float): RoleAnnotation? {
+        if (roleAnnotations.isEmpty()) return null
+        val labelSize = (ChapterProvider.contentPaint.textSize * 0.56f).coerceAtLeast(8f)
+        val lineTopAbs = lineTop + relativeOffset
+        // 红字基线在本行顶部上方；命中区上下放宽，避免必须精确点在小字上。
+        val top = lineTopAbs - labelSize * 2.6f
+        val bottom = lineTopAbs + height * 0.35f
+        if (y !in top..bottom) return null
+        return roleAnnotations.firstOrNull { x >= it.labelStart - 12f && x <= it.labelEnd + 12f }
     }
 
     /**

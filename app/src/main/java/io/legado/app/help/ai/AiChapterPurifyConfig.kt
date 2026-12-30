@@ -21,7 +21,7 @@ data class AiChapterPurifyModelTarget(
 
 object AiChapterPurifyConfig {
 
-    val supportedTypes = listOf("ad", "typo", "noise")
+    val supportedTypes = listOf("ad", "typo", "noise", "dialogue")
 
     const val DEFAULT_CHAPTER_COUNT = 2
     const val DEFAULT_SEGMENT_LIMIT = 10_000
@@ -53,17 +53,16 @@ object AiChapterPurifyConfig {
     }
 
     val defaultPrompt = """
-        你是中文网文净化规则生成器。
+        你是中文网文章节净化器。请逐段返回修正后的完整正文，不要返回替换规则或修改说明。
 
-        从输入段落中找出可以写入替换净化规则的候选。只处理用户已启用的类型：
-        - typo：非常明确的错别字、OCR 错字或异体字；old 和 new 至少两个字符，不改写文风。
-        - noise：正文中夹杂的异常字符、数字编号、乱码或站名污染；不得补写正文。
-        - ad：完整且明确与作品正文无关的广告、引流、群号、网址推广或盗版说明；new 必须为空字符串。
+        只执行用户已启用的处理：
+        - typo：修正非常明确的错别字、OCR 错字或异体字，不改写文风。
+        - noise：清理正文中的异常字符、乱码、无意义编号和站点污染。
+        - ad：完整且明确与作品正文无关的广告、引流、群号、网址推广或盗版说明，整段清空。
+        - dialogue：给所有人物实际说话内容准确加上中文双引号“”；去掉叙述、心理、标题等非对话内容里误用的双引号；不改动文字本身、语序和其他标点，已有正确双引号不要重复添加。
 
-        段落编号由客户端在输入预处理完成后追加，必须使用编号定位原始段落。
-        对 ad 只返回 id 和 type，不返回 old 或 new；程序会根据 id 删除 B 中的完整广告段落。
-        对 typo 和 noise 返回 normalized 输入中的精确 old 片段以及 new 替换内容。
-        不确定时不要返回规则。不得润色、扩写、缩写、改写正常正文，也不得把图片标签、作品资料、作者后记或设定说明当广告删除。
+        必须保留原文的段落划分和顺序，不得合并、拆分、增写或删除普通正文。
+        返回的每个段落都必须带原段落编号；无法确定的段落原样返回。
     """.trimIndent()
 
     var reuseCurrentModel: Boolean
@@ -221,10 +220,15 @@ object AiChapterPurifyConfig {
         get() = appCtx.getPrefBoolean(PreferKey.aiChapterPurifyAdEnabled, true)
         set(value) = appCtx.putPrefBoolean(PreferKey.aiChapterPurifyAdEnabled, value)
 
+    var dialogueEnabled: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.aiChapterPurifyDialogueEnabled, true)
+        set(value) = appCtx.putPrefBoolean(PreferKey.aiChapterPurifyDialogueEnabled, value)
+
     fun isTypeEnabled(type: String): Boolean = when (type.lowercase()) {
         "typo" -> typoEnabled
         "noise" -> noiseEnabled
         "ad" -> adEnabled
+        "dialogue" -> dialogueEnabled
         else -> false
     }
 
