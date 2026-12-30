@@ -1,6 +1,8 @@
 package io.legado.app.help.http
 
 import io.legado.app.constant.AppConst
+import io.legado.app.data.entities.BaseSource
+import io.legado.app.data.entities.BookSource
 import io.legado.app.help.CacheManager
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.glide.progress.ProgressManager.LISTENER
@@ -48,7 +50,7 @@ val cookieJar by lazy {
     }
 }
 
-val okHttpClient: OkHttpClient by lazy {
+private val baseHttpClient: OkHttpClient by lazy {
     val specs = arrayListOf(
         ConnectionSpec.MODERN_TLS,
         ConnectionSpec.COMPATIBLE_TLS,
@@ -111,6 +113,22 @@ val okHttpClient: OkHttpClient by lazy {
             }
         }
     }
+    // 逐请求决定是否走代理：命中白名单才代理，其余直连
+    builder.proxySelector(object : java.net.ProxySelector() {
+        override fun select(uri: java.net.URI?): List<Proxy> {
+            val endpoint = ProxyPolicy.endpoint()
+            if (uri != null && endpoint != null && ProxyPolicy.shouldProxy(uri.toString())) {
+                return listOf(endpoint.proxy)
+            }
+            return listOf(Proxy.NO_PROXY)
+        }
+
+        override fun connectFailed(
+            uri: java.net.URI?,
+            sa: java.net.SocketAddress?,
+            ioe: java.io.IOException?
+        ) = Unit
+    })
     builder.addInterceptor(DecompressInterceptor)
     builder.build().apply {
         val okHttpName =
@@ -147,6 +165,30 @@ val okHttpClientManga by lazy {
 }
 
 /**
+ * 默认客户端。代理不在这里切换，而是由 client 上的 ProxySelector 按 URL 逐请求决定：
+ * 只有命中白名单的地址才走代理，其余全部直连（见 [ProxyPolicy]）。
+ */
+val okHttpClient: OkHttpClient
+    get() = baseHttpClient
+
+/**
+ * 按书源取 HTTP 客户端。
+ *
+ * 书源被标记为需代理时，给它固定挂上内建内核的本地代理（HTTP/HTTPS 全部走 127.0.0.1:7890），
+ * 这样搜索/发现/详情/目录/正文以及跨主机重定向都会走代理，而不是仅看目标 URL 是否在白名单。
+ */
+fun getSourceClient(proxy: String? = null, source: BaseSource? = null): OkHttpClient {
+    if (!proxy.isNullOrBlank()) return getProxyClient(proxy)
+    val bookSource = source as? BookSource
+    if (bookSource != null && ProxyPolicy.sourceNeedsProxy(bookSource) &&
+        ProxyPolicy.ensureReadyForProxy()
+    ) {
+        return getProxyClient("http://${ProxyPolicy.BUILT_IN_HOST}:${ProxyPolicy.BUILT_IN_PORT}")
+    }
+    return okHttpClient
+}
+
+/**
  * 缓存代理okHttp
  */
 fun getProxyClient(proxy: String? = null): OkHttpClient {
@@ -169,7 +211,7 @@ fun getProxyClient(proxy: String? = null): OkHttpClient {
         password = group.groupValues[4].split("@")[2]
     }
     if (host != "") {
-        val builder = okHttpClient.newBuilder()
+        val builder = baseHttpClient.newBuilder()
         if (type == "http") {
             builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(host, port)))
         } else {

@@ -224,6 +224,8 @@ interface JsExtensions : JsEncodeUtils {
                 javaScript = js,
                 headerMap = getSource()?.getHeaderMap(true),
                 tag = getSource()?.getKey(),
+                forceProxy = io.legado.app.help.http.ProxyPolicy.enabled() &&
+                    io.legado.app.help.http.ProxyPolicy.sourceNeedsProxy(getSource() as? io.legado.app.data.entities.BookSource),
                 cacheFirst = cacheFirst
             ).getStrResponse().body
         }
@@ -257,6 +259,8 @@ interface JsExtensions : JsEncodeUtils {
                 javaScript = js,
                 headerMap = getSource()?.getHeaderMap(true),
                 tag = getSource()?.getKey(),
+                forceProxy = io.legado.app.help.http.ProxyPolicy.enabled() &&
+                    io.legado.app.help.http.ProxyPolicy.sourceNeedsProxy(getSource() as? io.legado.app.data.entities.BookSource),
                 sourceRegex = sourceRegex,
                 cacheFirst = cacheFirst,
                 delayTime = delayTime
@@ -292,6 +296,8 @@ interface JsExtensions : JsEncodeUtils {
                 javaScript = js,
                 headerMap = getSource()?.getHeaderMap(true),
                 tag = getSource()?.getKey(),
+                forceProxy = io.legado.app.help.http.ProxyPolicy.enabled() &&
+                    io.legado.app.help.http.ProxyPolicy.sourceNeedsProxy(getSource() as? io.legado.app.data.entities.BookSource),
                 overrideUrlRegex = overrideUrlRegex,
                 cacheFirst = cacheFirst,
                 delayTime = delayTime
