@@ -65,5 +65,5 @@ interface ReadRecordDao {
         where bookName in (select name from books where mediaType != 0)
         and bookName not in (select name from books where mediaType = 0)
     """)
-    fun deleteNonTextHistory()
+    fun deleteNonTextHistory(): Int
 }
