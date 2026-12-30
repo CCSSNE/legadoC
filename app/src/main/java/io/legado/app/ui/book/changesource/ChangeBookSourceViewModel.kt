@@ -97,6 +97,13 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
     }
     private var task: Job? = null
     val bookMap = ConcurrentHashMap<String, Book>()
+
+    /**
+     * 关键词校验条件（对齐 Z·阅读）。
+     * 不落库；设置后作为换源搜索的过滤条件，关闭换源窗口时清空。
+     */
+    var keywordCheckConfig: KeywordCheckConfig? = null
+
     val searchDataFlow = callbackFlow {
 
         searchCallback = object : SourceCallback {
@@ -205,6 +212,8 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
                     bookSourceParts.addAll(sources)
                 }
             }
+            AppLog.put("换源搜索启动：分类=${AppConfig.searchGroup.ifBlank { "全部" }}，书源数=${bookSourceParts.size}" +
+                (keywordCheckConfig?.let { "，关键词校验章节=${it.chapterKey}" } ?: ""))
             initSearchPool()
             search()
         }
@@ -213,6 +222,7 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
     fun startSearch(origin: String) {
         execute {
             stopSearch()
+            keywordCheckConfig = null
             bookSourceParts.clear()
             tocMap.clear()
             bookMap.clear()
@@ -314,9 +324,45 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
         if (AppConfig.changeSourceLoadWordCount) {
             loadBookWordCount(source, book, chapters)
         } else {
-            val searchBook = book.toSearchBook()
-            searchCallback?.searchSuccess(searchBook)
+            emitIfKeywordPass(source, book, chapters)
         }
+    }
+
+    /** 关键词校验作为换源搜索的过滤条件：不过关就不把书源加入结果列表。 */
+    private suspend fun emitIfKeywordPass(
+        source: BookSource,
+        book: Book,
+        chapters: List<BookChapter>,
+    ) {
+        val config = keywordCheckConfig
+        if (config == null) {
+            searchCallback?.searchSuccess(book.toSearchBook())
+            return
+        }
+        val target = KeywordVerifier.findChapter(chapters, config.chapterKey)
+        if (target == null) {
+            AppLog.put("关键词校验过滤：${source.bookSourceName} 未找到包含「${config.chapterKey}」的章节")
+            return
+        }
+        val content = runCatching {
+            WebBook.getContentAwait(source, book, target, needSave = false)
+        }.getOrNull()
+        if (content == null) {
+            AppLog.put("关键词校验过滤：${source.bookSourceName} 获取正文失败")
+            return
+        }
+        val text = content.replace(Regex("\\s+"), "")
+        val forbidden = config.forbidden.firstOrNull { text.contains(it.replace(Regex("\\s+"), "")) }
+        if (forbidden != null) {
+            AppLog.put("关键词校验过滤：${source.bookSourceName} 命中禁词 $forbidden")
+            return
+        }
+        val missing = config.mustHave.firstOrNull { !text.contains(it.replace(Regex("\\s+"), "")) }
+        if (missing != null) {
+            AppLog.put("关键词校验过滤：${source.bookSourceName} 缺必含词 $missing")
+            return
+        }
+        searchCallback?.searchSuccess(book.toSearchBook())
     }
 
     private suspend fun loadBookWordCount(
@@ -337,7 +383,7 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
         val startTime = System.currentTimeMillis()
         val pair = try {
             val nextChapterUrl = chapters.getOrNull(chapterIndex + 1)?.url
-            var content = WebBook.getContentAwait(source, book, bookChapter, nextChapterUrl, false)
+            var content = WebBook.getContentAwait(source, book, bookChapter, needSave = false)
             content = contentProcessor.getContent(oldBook!!, bookChapter, content, false).toString()
             val len = content.length
             len to "[${chapterIndex + 1}] ${title}\n字数：${len}"
@@ -346,6 +392,22 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
             -1 to "[${chapterIndex + 1}] ${title}\n获取字数失败：${t.localizedMessage}"
         }
         val endTime = System.currentTimeMillis()
+        val config = keywordCheckConfig
+        if (config != null && pair.first >= 0) {
+            val rawContent = try {
+                WebBook.getContentAwait(source, book, bookChapter, needSave = false)
+            } catch (_: Throwable) {
+                ""
+            }
+            val text = rawContent.replace(Regex("\\s+"), "")
+            val forbidden = config.forbidden.firstOrNull { text.contains(it.replace(Regex("\\s+"), "")) }
+            val missing = config.mustHave.firstOrNull { !text.contains(it.replace(Regex("\\s+"), "")) }
+            if (forbidden != null || missing != null) {
+                AppLog.put("关键词校验过滤：${source.bookSourceName} " +
+                    (if (forbidden != null) "命中禁词 $forbidden" else "缺必含词 $missing"))
+                return@coroutineScope
+            }
+        }
         val searchBook = book.toSearchBook().apply {
             chapterWordCountText = pair.second
             chapterWordCount = pair.first

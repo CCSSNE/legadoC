@@ -12,6 +12,7 @@ import android.webkit.CookieManager
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -62,7 +63,8 @@ class BackstageWebView(
     private val cacheFirst: Boolean = false,
     private val timeout: Long? = null,
     private val result: String? = null,
-    private val isRule: Boolean = false
+    private val isRule: Boolean = false,
+    private val forceProxy: Boolean = false
 ) {
 
     private val mHandler = Handler(Looper.getMainLooper())
@@ -194,6 +196,15 @@ class BackstageWebView(
     private inner class HtmlWebViewClient : WebViewClient() {
 
         private var runnable: EvalJsRunnable? = null
+
+        override fun shouldInterceptRequest(
+            view: android.webkit.WebView?,
+            request: android.webkit.WebResourceRequest?
+        ): WebResourceResponse? {
+            WebViewProxyInterceptor.intercept(request?.url?.toString(), forceProxy)?.let { return it }
+            return super.shouldInterceptRequest(view, request)
+        }
+
         private var isRedirect = false
 
         override fun shouldOverrideUrlLoading(
@@ -305,6 +316,13 @@ class BackstageWebView(
 
     private inner class SnifferWebClient : WebViewClient() {
 
+        override fun shouldInterceptRequest(
+            view: android.webkit.WebView?,
+            request: android.webkit.WebResourceRequest?
+        ): WebResourceResponse? {
+            WebViewProxyInterceptor.intercept(request?.url?.toString(), forceProxy)?.let { return it }
+            return super.shouldInterceptRequest(view, request)
+        }
         override fun shouldOverrideUrlLoading(
             view: WebView,
             request: WebResourceRequest

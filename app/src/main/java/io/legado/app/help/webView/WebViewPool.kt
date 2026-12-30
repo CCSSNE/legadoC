@@ -103,6 +103,16 @@ object WebViewPool {
                 return
             }
             webViewClient = object: WebViewClient() {
+                override fun shouldInterceptRequest(
+                    view: android.webkit.WebView?,
+                    request: android.webkit.WebResourceRequest?
+                ): android.webkit.WebResourceResponse? {
+                    io.legado.app.help.http.WebViewProxyInterceptor
+                        .intercept(request?.url?.toString())
+                        ?.let { return it }
+                    return super.shouldInterceptRequest(view, request)
+                }
+
                 @SuppressLint("SetJavaScriptEnabled")
                 override fun onPageFinished(view: WebView?, url: String?) {
                     if (url != BLANK_HTML) return

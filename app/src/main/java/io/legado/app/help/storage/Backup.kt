@@ -219,7 +219,10 @@ object Backup {
         writeListToJson(appDb.bookmarkDao.all, "bookmark.json", backupPath)
         writeListToJson(appDb.bookIllustrationDao.all, "bookIllustration.json", backupPath)
         writeListToJson(appDb.bookGroupDao.all, "bookGroup.json", backupPath)
-        writeListToJson(appDb.bookSourceDao.all, "bookSource.json", backupPath)
+        val bookSourcesForBackup = appDb.bookSourceDao.all.also {
+            io.legado.app.help.http.ProxyPolicy.fillExportProxy(it)
+        }
+        writeListToJson(bookSourcesForBackup, "bookSource.json", backupPath)
         writeListToJson(appDb.rssSourceDao.all, "rssSources.json", backupPath)
         writeListToJson(appDb.rssStarDao.all, "rssStar.json", backupPath)
         writeListToJson(appDb.replaceRuleDao.all, "replaceRule.json", backupPath)

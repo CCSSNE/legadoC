@@ -156,14 +156,24 @@ class CheckSourceService : BaseService() {
         source.respondTime = Debug.getRespondTime(source.bookSourceUrl)
     }
 
-    private suspend fun isDomainReachable(domain: String): Boolean {
+    private suspend fun isDomainReachable(source: BookSource): Boolean {
         return kotlin.runCatching {
-            withTimeout(2000) {
-                val url = URI(domain.substringBefore("#"))
-                val port = url.port.takeIf { it > 0 } ?: 80
-                Socket().use { socket ->
-                    socket.connect(InetSocketAddress(url.host, port), 1600)
-                    true
+            withTimeout(4000) {
+                val domain = source.bookSourceUrl.substringBefore("#").trim()
+                if (!domain.startsWith("http", ignoreCase = true)) return@withTimeout false
+                // 走和书源请求同一个客户端：需代理的书源会通过内建内核代理访问，
+                // 不能再用裸 Socket 直连，否则需代理的源会被误判域名不可达。
+                val client = io.legado.app.help.http.getSourceClient(null, source).newBuilder()
+                    .connectTimeout(2, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(2, java.util.concurrent.TimeUnit.SECONDS)
+                    .callTimeout(3, java.util.concurrent.TimeUnit.SECONDS)
+                    .build()
+                val request = okhttp3.Request.Builder().url(domain).get()
+                    .header("Range", "bytes=0-0")
+                    .build()
+                client.newCall(request).execute().use { response ->
+                    // 只要收到了 HTTP 响应就说明域名可达（403/404 也算网络层可达）
+                    response.code > 0
                 }
             }
         }.getOrDefault(false)
@@ -181,7 +191,7 @@ class CheckSourceService : BaseService() {
             if (!domain.startsWith("http", ignoreCase = true)) {
                 throw NoStackTraceException("源地址不是http链接")
             }
-            else if (isDomainReachable(domain)) {
+            else if (isDomainReachable(source)) {
                 source.removeGroup("域名失效")
             } else {
                 source.addGroup("域名失效")

@@ -4,6 +4,7 @@ import android.os.Parcelable
 import android.text.TextUtils
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Ignore
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
@@ -19,6 +20,7 @@ import io.legado.app.data.entities.rule.TocRule
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.splitNotBlank
+import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
 
 @Suppress("unused")
@@ -103,6 +105,17 @@ data class BookSource(
     @ColumnInfo(defaultValue = "''")
     var homepageModules: String? = null
 ) : Parcelable, BaseSource {
+
+    /**
+     * 书源的「代理」勾选状态，仅用于导出/导入 JSON。
+     *
+     * 实际状态按域名存放在全局代理白名单（ProxyPolicy）里，不落库；
+     * 导出前用 ProxyPolicy 回填，导入后据此写回白名单。
+     * null 表示旧版 JSON 没带这个字段，导入时不动白名单。
+     */
+    @Ignore
+    @IgnoredOnParcel
+    var useProxy: Boolean? = null
 
     override fun getTag(): String {
         return bookSourceName

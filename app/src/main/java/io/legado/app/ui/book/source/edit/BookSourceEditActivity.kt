@@ -290,6 +290,25 @@ class BookSourceEditActivity :
             binding.cbIsEnable.isChecked = it.enabled
             binding.cbIsEnableExplore.isChecked = it.enabledExplore
             binding.cbIsEnableCookie.isChecked = it.enabledCookieJar ?: false
+            // 先回填勾选状态（临时移除监听，避免回填触发写入），再挂监听
+            binding.cbUseProxy.setOnCheckedChangeListener(null)
+            binding.cbUseProxy.isChecked = io.legado.app.help.http.ProxyPolicy
+                .isHostRule(io.legado.app.help.http.ProxyPolicy.hostOf(it.bookSourceUrl))
+            binding.cbUseProxy.setOnCheckedChangeListener { _, checked ->
+                val host = io.legado.app.help.http.ProxyPolicy
+                    .hostOf(viewModel.bookSource?.bookSourceUrl)
+                if (host.isNullOrBlank()) {
+                    toastOnUi(R.string.use_proxy_no_url)
+                    return@setOnCheckedChangeListener
+                }
+                io.legado.app.help.http.ProxyPolicy.setHostRule(host, checked)
+                toastOnUi(
+                    getString(
+                        if (checked) R.string.use_proxy_on else R.string.use_proxy_off,
+                        host
+                    )
+                )
+            }
             binding.spType.setSelection(
                 when (it.bookSourceType) {
                     BookSourceType.video -> 4

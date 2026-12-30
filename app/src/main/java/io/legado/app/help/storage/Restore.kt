@@ -287,8 +287,11 @@ object Restore {
             fileToListT<BookGroup>(path, "bookGroup.json")?.let {
                 appDb.bookGroupDao.insert(*it.toTypedArray())
             }
-            fileToListT<BookSource>(path, "bookSource.json")?.let {
-                appDb.bookSourceDao.insert(*it.toTypedArray())
+            fileToListT<BookSource>(path, "bookSource.json")?.let { sources ->
+                sources.forEach { source ->
+                    io.legado.app.help.http.ProxyPolicy.applyImportedProxy(source)
+                }
+                appDb.bookSourceDao.insert(*sources.toTypedArray())
             } ?: run {
                 val bookSourceFile = File(path, "bookSource.json")
                 if (bookSourceFile.exists()) {
