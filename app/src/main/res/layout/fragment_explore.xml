@@ -89,6 +89,24 @@
                         android:layout_height="1dp"
                         android:layout_weight="1" />
 
+                    <androidx.appcompat.widget.AppCompatTextView
+                        android:id="@+id/btn_discover_douyin"
+                        android:layout_width="wrap_content"
+                        android:layout_height="@dimen/bookshelf_action_button_size"
+                        android:background="@drawable/bg_discover_embedded_action"
+                        android:contentDescription="@string/douyin_mode"
+                        android:gravity="center"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:text="@string/douyin_mode"
+                        android:textColor="@color/primaryText"
+                        android:textSize="13sp"
+                        android:visibility="gone" />
+
+                    <Space
+                        android:layout_width="10dp"
+                        android:layout_height="1dp" />
+
                     <androidx.appcompat.widget.AppCompatImageButton
                         android:id="@+id/btn_discover_source_search"
                         android:layout_width="@dimen/bookshelf_action_button_size"

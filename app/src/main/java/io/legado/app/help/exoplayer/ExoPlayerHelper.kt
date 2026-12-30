@@ -29,9 +29,12 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.extractor.DefaultExtractorsFactory
 import com.google.gson.reflect.TypeToken
+import io.legado.app.data.entities.BaseSource
 import io.legado.app.data.entities.Book
 import io.legado.app.help.book.BookHelp
+import io.legado.app.help.http.getSourceClient
 import io.legado.app.help.http.okHttpClient
+import io.legado.app.model.VideoPlay
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.GSON
 import io.legado.app.utils.MD5Utils
@@ -185,19 +188,21 @@ object ExoPlayerHelper {
 
     private fun videoPreloadDataSourceFactory(
         headers: Map<String, String>,
-        cacheDir: File? = null
+        cacheDir: File? = null,
+        source: BaseSource? = null
     ): CacheDataSource.Factory {
-        return videoMediaDataSourceFactory(headers, cacheDir)
+        return videoMediaDataSourceFactory(headers, cacheDir, source)
     }
 
     private fun videoMediaDataSourceFactory(
         headers: Map<String, String>,
-        cacheDir: File? = null
+        cacheDir: File? = null,
+        source: BaseSource? = null
     ): CacheDataSource.Factory {
         val videoCache = videoCache(cacheDir)
         return CacheDataSource.Factory()
             .setCache(videoCache)
-            .setUpstreamDataSourceFactory(okhttpDataFactory(headers))
+            .setUpstreamDataSourceFactory(okhttpDataFactory(headers, source))
             .setCacheReadDataSourceFactory(FileDataSource.Factory())
             .setCacheWriteDataSinkFactory(
                 CacheDataSink.Factory()
@@ -217,8 +222,11 @@ object ExoPlayerHelper {
             .setCacheControl(CacheControl.Builder().maxAge(1, TimeUnit.DAYS).build())
     }
 
-    private fun okhttpDataFactory(headers: Map<String, String>): OkHttpDataSource.Factory {
-        val client = okHttpClient.newBuilder()
+    private fun okhttpDataFactory(
+        headers: Map<String, String>,
+        source: BaseSource? = null
+    ): OkHttpDataSource.Factory {
+        val client = getSourceClient(null, source ?: VideoPlay.source).newBuilder()
             .callTimeout(0, TimeUnit.SECONDS)
             .build()
         return OkHttpDataSource.Factory(client)

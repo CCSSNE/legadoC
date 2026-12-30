@@ -220,6 +220,12 @@
             android:name="io.legado.app.ui.video.VideoPlayerActivity"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
             android:launchMode="singleTask" />
+        <!-- 视频发现·抖音模式 -->
+        <activity
+            android:name="io.legado.app.ui.video.DouyinVideoActivity"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait" />
         <!-- 授权界面 -->
         <activity
             android:name="io.legado.app.lib.permission.PermissionActivity"
@@ -389,6 +395,21 @@
         <!-- 阅读记录 -->
         <activity
             android:name=".ui.about.ReadRecordActivity"
+            android:configChanges="orientation|screenSize"
+            android:hardwareAccelerated="true" />
+        <!-- 音效与背景音乐设置 -->
+        <activity
+            android:name=".ui.book.read.config.AloudSoundSettingsActivity"
+            android:configChanges="orientation|screenSize"
+            android:hardwareAccelerated="true" />
+        <!-- 音效规则管理 -->
+        <activity
+            android:name=".ui.book.read.config.SoundRuleManageActivity"
+            android:configChanges="orientation|screenSize"
+            android:hardwareAccelerated="true" />
+        <!-- 本书朗读音效与背景音乐 -->
+        <activity
+            android:name=".ui.book.read.config.AloudSoundConfigActivity"
             android:configChanges="orientation|screenSize"
             android:hardwareAccelerated="true" />
         <!-- 脚本引擎详情（从朗读引擎选择弹窗长按进入） -->

@@ -34,6 +34,7 @@ import io.legado.app.exception.ContentEmptyException
 import io.legado.app.help.AppWebDav
 import io.legado.app.help.CacheManager
 import io.legado.app.help.ReadRecordDailyHelper
+import io.legado.app.help.ReadRecordHelp
 import io.legado.app.help.book.getDanmaku
 import io.legado.app.help.book.update
 import io.legado.app.help.config.AppConfig
@@ -46,6 +47,7 @@ import io.legado.app.help.gsyVideo.FloatingPlayer
 import io.legado.app.help.gsyVideo.VideoPlayer
 import io.legado.app.help.http.addHeaders
 import io.legado.app.help.http.okHttpClient
+import io.legado.app.help.http.getSourceClient
 import io.legado.app.model.analyzeRule.AnalyzeUrl
 import io.legado.app.model.analyzeRule.RuleDataInterface
 import io.legado.app.model.rss.Rss
@@ -501,7 +503,7 @@ object VideoPlay : CoroutineScope by MainScope(){
         ) {
             return true
         }
-        val client = okHttpClient.newBuilder()
+        val client = getSourceClient(null, source).newBuilder()
             .callTimeout(8, TimeUnit.SECONDS)
             .build()
         return try {
@@ -649,7 +651,8 @@ object VideoPlay : CoroutineScope by MainScope(){
 
     fun upReadTime() {
         val book = book ?: return
-        if (!inBookshelf || !AppConfig.enableReadRecord) {
+        // 视频一律不记录阅读时长与阅读记录，判定统一在 ReadRecordHelp
+        if (!inBookshelf || !ReadRecordHelp.shouldRecord(book)) {
             markReadStart()
             return
         }
